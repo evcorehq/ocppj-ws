@@ -20,6 +20,7 @@ with the section names of Conventional Changelog. The project follows
   and `postgres` build tags are gone. Add fuzz targets of the station identity
   and the offered subprotocols, and a race test of concurrent writes on one
   connection.
+  ([#7](https://github.com/evcorehq/ocppj-ws/pull/7))
 - Add the shared tooling of the evcore Go repositories: CI (lint, tests with
   the race detector, API diff), Makefile, release script, docs layout,
   AGENTS.md and the license files.
