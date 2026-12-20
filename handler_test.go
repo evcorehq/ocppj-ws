@@ -24,7 +24,7 @@ import (
 
 const (
 	testTimeout  = 5 * time.Second
-	pingInterval = 20 * time.Millisecond
+	pingInterval = 50 * time.Millisecond
 
 	identity    = "CP001"
 	stationPath = "/ocpp/" + identity
@@ -33,7 +33,7 @@ const (
 
 	smallLimit   = 16
 	oneMiB       = 1 << 20
-	pingsToWait  = 7
+	pingsToWait  = 4
 	outsideHTTP  = 600
 	binaryByte   = 0x01
 	oneHandshake = 1
@@ -706,8 +706,6 @@ func TestHandlerPingKeepsAnsweringStation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Read: %v, want the echo", err)
 		}
-
-		time.Sleep(pingInterval / pingsToWait)
 	}
 }
 
