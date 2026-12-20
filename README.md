@@ -1,1 +1,91 @@
 # ocppj-ws
+
+[![CI](https://github.com/evcorehq/ocppj-ws/actions/workflows/ci.yml/badge.svg)](https://github.com/evcorehq/ocppj-ws/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/evcorehq/ocppj-ws.svg)](https://pkg.go.dev/github.com/evcorehq/ocppj-ws)
+[![Go version](https://img.shields.io/github/go-mod/go-version/evcorehq/ocppj-ws?logo=go)](#requirements)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+`ocppj-ws` is the WebSocket transport of OCPP-J on the CSMS side.
+
+> **Status:** in development, before v1.0.0. The API can change in any
+> commit. Other repositories pin this module by commit until v1.0.0.
+> [CHANGELOG.md](CHANGELOG.md) lists each change.
+
+## Overview
+
+`ocppj-ws` is only the transport layer. It serves the WebSocket of a
+Charging Station and moves OCPP-J text between the station and its caller.
+It understands none of that text: it parses no message, tracks no CALL and
+holds no session. The Go package is `ocppjws`, because a Go package name
+cannot hold a hyphen.
+
+It is an `http.Handler`, so its caller owns the listener and the TLS
+configuration. It imports one WebSocket library and the standard library,
+and no OCPP library, so anyone can put it under a CSMS, a simulator or a
+logger.
+
+### What it does and never does
+
+| `ocppj-ws` does this | Spec source |
+| --- | --- |
+| Serves the WebSocket on the CSMS side, as an HTTP handler | OCPP-J 1.6 section 3; OCPP-J 2.x section 3 |
+| Reads the Charging Station identity from the last segment of the URL path | OCPP-J 1.6 section 3.1.1; OCPP-J 2.x section 3.1.1 |
+| Shows the caller the facts of the request before the upgrade: identity, offered subprotocols, TLS state, client certificate, Authorization header | OCPP-J 1.6, 2.0.1 and 2.1 section 3.1.2 (offered subprotocols); OCPP-J 1.6 and 2.0.1 section 3.2, OCPP-J 2.1 section 3.3 (server response). The security profiles need these facts; the caller applies them |
+| Accepts or refuses the connection with the caller's answer, and completes the handshake with the subprotocol the caller picked | OCPP-J 1.6 and 2.0.1 section 3.2; OCPP-J 2.1 section 3.3 |
+| Moves text frames in both directions, unread | OCPP-J 1.6 section 4; OCPP-J 2.x section 4 |
+| Keeps the connection healthy: ping and pong, compression (RFC 7692), a message size limit, a clean close | RFC 6455; compression: OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section 3.3, OCPP-J 2.1 section 3.4; ping: OCPP-J 1.6, 2.0.1 and 2.1 section 5.3 |
+
+| `ocppj-ws` never does this | It lives here |
+| --- | --- |
+| Parse or validate an OCPP-J message | `ocpp16j`, `ocpp201j`, `ocpp21j` |
+| Validate the Charging Station identity (OCPP-J 2.0.1 and 2.1 section 3.1.1: identifierString, at most 48 characters, no ":") | `ocpp201j`, `ocpp21j` |
+| Track a pending CALL, apply a timeout, queue or order messages | `ocppcore` |
+| Decide which connection wins when a station connects twice | `ocppcore` |
+| Decide whether a station may connect | The caller. In the engine: the core, with `ocppsecurity`. The gateway only passes the facts |
+| Know which stations exist | The station registry in `evcorehq/ocpp` |
+| Pick the version engine for a connection | `evcorehq/ocpp` |
+| Speak the gateway contract or gRPC | `ocppapi`, used by `ocpp-gateway` and `evcorehq/ocpp` |
+
+`ocppj-ws` is one piece of the evcore OCPP engine. Every piece can be used
+alone, by any project.
+
+## Requirements
+
+- Go 1.26 or later.
+
+## Install
+
+```sh
+go get github.com/evcorehq/ocppj-ws
+```
+
+## Usage
+
+The handler comes in the next change. This section then shows its package
+example.
+
+## Dependencies
+
+The standard library comes first. This module uses only these outside
+modules:
+
+| Module | Why |
+| --- | --- |
+| None yet | The WebSocket library comes with the handler |
+
+## Documentation
+
+- [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocppj-ws): the API
+  reference and the runnable examples.
+- [docs/](docs/README.md): design notes and architecture decision records.
+- [AGENTS.md](AGENTS.md): the commands and rules for people and coding
+  agents who change this repository.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). By opening a pull request you accept
+the [Contributor License Agreement](CLA.md).
+
+## License
+
+[MIT](LICENSE), copyright Alexis Sánchez.
