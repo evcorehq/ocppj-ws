@@ -58,7 +58,7 @@ type Handshake struct {
 
 	// ClientCertificate is the first certificate that the station sent in
 	// the TLS handshake, or nil when it sent none. Security profile 3
-	// needs it.
+	// needs it. The whole chain is in TLS.PeerCertificates.
 	ClientCertificate *x509.Certificate
 
 	// Identity is the Charging Station identity: the last segment of the

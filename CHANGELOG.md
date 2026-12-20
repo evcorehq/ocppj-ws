@@ -23,5 +23,7 @@ with the section names of Conventional Changelog. The project follows
   facts (identity, offered subprotocols, TLS state, client certificate,
   Authorization header) for the caller's `AcceptFunc`, refusal by
   `RefusalError`, compression (RFC 7692), `ReadLimit` and `PingInterval`.
-- `Conn`, an accepted connection that moves text messages unread, and
+- `Conn`, an accepted connection that moves text messages unread and closes
+  with the caller's code and reason; `CloseError` with the station's close
+  code and reason (1006, `StatusAbnormalClosure`, for a drop); and
   `ErrBinaryMessage`.

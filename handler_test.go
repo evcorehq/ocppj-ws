@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"errors"
+	"fmt"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -43,6 +44,9 @@ const (
 
 	headerUpgrade   = "Upgrade"
 	headerWebSocket = "websocket"
+
+	reasonRefused = "station refused"
+	reasonBye     = "bye"
 
 	formatStatus      = "status = %d, want %d"
 	formatCloseStatus = "close status = %v, want %v"
@@ -546,12 +550,12 @@ func TestConnWriteAfterClose(t *testing.T) {
 	writeErr := make(chan error, oneHandshake)
 	closeErr := make(chan error, oneHandshake)
 	serve := func(ctx context.Context, conn *ocppjws.Conn) {
-		_ = conn.Close()
+		_ = conn.Close(int(websocket.StatusPolicyViolation), reasonRefused)
 
 		err := conn.Write(ctx, []byte("[]"))
 		writeErr <- err
 
-		err = conn.Close()
+		err = conn.Close(int(websocket.StatusNormalClosure), "")
 		closeErr <- err
 	}
 
@@ -565,9 +569,11 @@ func TestConnWriteAfterClose(t *testing.T) {
 
 	_, _, err = conn.Read(t.Context())
 
-	status := websocket.CloseStatus(err)
-	if status != websocket.StatusNormalClosure {
-		t.Errorf(formatCloseStatus, status, websocket.StatusNormalClosure)
+	var frame websocket.CloseError
+	if !errors.As(err, &frame) ||
+		frame.Code != websocket.StatusPolicyViolation ||
+		frame.Reason != reasonRefused {
+		t.Errorf("close = %v, want 1008 %q", err, reasonRefused)
 	}
 
 	if <-writeErr == nil {
@@ -785,4 +791,71 @@ func newClientCertificate(t *testing.T) tls.Certificate {
 
 	//nolint:exhaustruct_v5 // A certificate and its key are enough for TLS.
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+func TestConnReadReportsStationClose(t *testing.T) {
+	t.Parallel()
+
+	readErr := make(chan error, oneHandshake)
+	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+		_, err := conn.Read(ctx)
+		readErr <- err
+	}
+
+	server := httptest.NewServer(newHandler(acceptFirst, serve))
+	defer server.Close()
+
+	conn, _, err := dial(t, server, stationPath, dialOptions(ocpp16))
+	if err != nil {
+		t.Fatalf(formatDial, err)
+	}
+
+	err = conn.Close(websocket.StatusGoingAway, reasonBye)
+	if err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	checkCloseError(t, <-readErr, int(websocket.StatusGoingAway), reasonBye)
+}
+
+func TestConnReadReportsDrop(t *testing.T) {
+	t.Parallel()
+
+	readErr := make(chan error, oneHandshake)
+	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+		_, err := conn.Read(ctx)
+		readErr <- err
+	}
+
+	server := httptest.NewServer(newHandler(acceptFirst, serve))
+	defer server.Close()
+
+	conn, _, err := dial(t, server, stationPath, dialOptions(ocpp16))
+	if err != nil {
+		t.Fatalf(formatDial, err)
+	}
+
+	// No close frame: the TCP connection just ends.
+	_ = conn.CloseNow()
+
+	checkCloseError(t, <-readErr, ocppjws.StatusAbnormalClosure, "")
+}
+
+func checkCloseError(t *testing.T, err error, code int, reason string) {
+	t.Helper()
+
+	closeErr, ok := errors.AsType[*ocppjws.CloseError](err)
+	if !ok {
+		t.Fatalf("Read error = %v, want a *CloseError", err)
+	}
+
+	if closeErr.Code != code || closeErr.Reason != reason {
+		t.Errorf("CloseError = %d %q, want %d %q",
+			closeErr.Code, closeErr.Reason, code, reason)
+	}
+
+	want := fmt.Sprintf("ocppjws: connection closed: %d %q", code, reason)
+	if closeErr.Error() != want {
+		t.Errorf("Error() = %q, want %q", closeErr.Error(), want)
+	}
 }
