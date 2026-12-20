@@ -43,6 +43,14 @@ const (
 	// chain it sends: it comes first (RFC 8446 section 4.4.2).
 	leafCertificate = 0
 
+	// basicChallenge is the WWW-Authenticate value of a 401 answer. RFC
+	// 9110 section 15.5.2 requires the header on a 401. Security profiles
+	// 1 and 2 use HTTP Basic authentication (OCPP 2.0.1 and 2.1 A00.FR.202;
+	// OCPP 1.6 Security Whitepaper), with the password as UTF-8 (OCPP 2.0.1
+	// A00.FR.205), so the challenge names charset UTF-8 (RFC 7617 section
+	// 2.1).
+	basicChallenge = `Basic realm="OCPP", charset="UTF-8"`
+
 	// closeReasonNoSubprotocol is the close reason when the CSMS agrees to
 	// none of the offered subprotocols.
 	closeReasonNoSubprotocol = "no agreed subprotocol"
@@ -103,7 +111,9 @@ type ServeFunc func(ctx context.Context, conn *Conn)
 // RefusalError is the error an [AcceptFunc] returns to refuse a connection
 // with a given HTTP status, for example 404 Not Found for an unknown
 // Charging Station (OCPP-J 1.6 and 2.0.1 section 3.2; OCPP-J 2.1 section
-// 3.3) or 401 Unauthorized for wrong credentials.
+// 3.3) or 401 Unauthorized for wrong credentials. A 401 answer carries
+// the header WWW-Authenticate: Basic realm="OCPP", charset="UTF-8"
+// (RFC 9110 section 15.5.2; security profiles 1 and 2).
 type RefusalError struct {
 	// StatusCode is the HTTP status of the answer, from 400 to 599. Any
 	// other value gives 500 Internal Server Error.
@@ -193,7 +203,7 @@ func (h *Handler) ServeHTTP(
 
 	subprotocol, err := h.Accept(request.Context(), handshake)
 	if err != nil {
-		httpError(writer, refusalStatus(err))
+		refuse(writer, refusalStatus(err))
 
 		return
 	}
@@ -366,6 +376,15 @@ func refusalStatus(err error) int {
 	}
 
 	return http.StatusInternalServerError
+}
+
+// refuse answers a refused handshake with status.
+func refuse(writer http.ResponseWriter, status int) {
+	if status == http.StatusUnauthorized {
+		writer.Header().Set("WWW-Authenticate", basicChallenge)
+	}
+
+	httpError(writer, status)
 }
 
 func httpError(writer http.ResponseWriter, status int) {
