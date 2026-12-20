@@ -8,6 +8,12 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Build System
+
+- Add the shared tooling of the evcore Go repositories: CI (lint, tests with
+  the race detector, API diff), Makefile, release script, docs layout,
+  AGENTS.md and the license files.
+
 ### Features
 
 - The module `github.com/evcorehq/ocppj-ws` and the package `ocppjws`,

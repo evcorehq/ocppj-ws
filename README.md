@@ -1,27 +1,30 @@
 # ocppj-ws
 
+[![CI](https://github.com/evcorehq/ocppj-ws/actions/workflows/ci.yml/badge.svg)](https://github.com/evcorehq/ocppj-ws/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/evcorehq/ocppj-ws.svg)](https://pkg.go.dev/github.com/evcorehq/ocppj-ws)
+[![Go version](https://img.shields.io/github/go-mod/go-version/evcorehq/ocppj-ws?logo=go)](#requirements)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-The WebSocket transport of OCPP-J, on the CSMS side. It serves the
-connection of a Charging Station and moves OCPP-J text between the station
-and its caller. It understands none of that text.
+`ocppj-ws` is the WebSocket transport of OCPP-J on the CSMS side.
 
-> **Status:** In development. The API can change until v1.0.0.
+> **Status:** in development, before v1.0.0. The API can change in any
+> commit. Other repositories pin this module by commit until v1.0.0.
 > [CHANGELOG.md](CHANGELOG.md) lists each change.
 
 ## Overview
 
-`ocppj-ws` is only the transport layer. The Go package is `ocppjws`,
-because a Go package name cannot hold a hyphen.
+`ocppj-ws` is only the transport layer. It serves the WebSocket of a
+Charging Station and moves OCPP-J text between the station and its caller.
+It understands none of that text: it parses no message, tracks no CALL and
+holds no session. The Go package is `ocppjws`, because a Go package name
+cannot hold a hyphen.
 
 It is an `http.Handler`, so its caller owns the listener and the TLS
-configuration. It imports one WebSocket library
-([`github.com/coder/websocket`](https://github.com/coder/websocket)) and
-the standard library. It imports no OCPP library, so anyone can put it under
-a CSMS, a simulator or a logger.
+configuration. It imports one WebSocket library and the standard library,
+and no OCPP library, so anyone can put it under a CSMS, a simulator or a
+logger.
 
-## What it does and never does
+### What it does and never does
 
 | `ocppj-ws` does this | Spec source |
 | --- | --- |
@@ -43,6 +46,9 @@ a CSMS, a simulator or a logger.
 | Pick the version engine for a connection | `evcorehq/ocpp` |
 | Speak the gateway contract or gRPC | `ocppapi`, used by `ocpp-gateway` and `evcorehq/ocpp` |
 
+`ocppj-ws` is one piece of the evcore OCPP engine. Every piece can be used
+alone, by any project.
+
 ## Requirements
 
 - Go 1.26 or later.
@@ -53,11 +59,33 @@ a CSMS, a simulator or a logger.
 go get github.com/evcorehq/ocppj-ws
 ```
 
+## Usage
+
+The handler comes in the next change. This section then shows its package
+example.
+
+## Dependencies
+
+The standard library comes first. This module uses only these outside
+modules:
+
+| Module | Why |
+| --- | --- |
+| None yet | The WebSocket library comes with the handler |
+
+## Documentation
+
+- [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocppj-ws): the API
+  reference and the runnable examples.
+- [docs/](docs/README.md): design notes and architecture decision records.
+- [AGENTS.md](AGENTS.md): the commands and rules for people and coding
+  agents who change this repository.
+
 ## Contributing
 
-[AGENTS.md](AGENTS.md) lists the tools, the commands and the rules of the
-project.
+See [CONTRIBUTING.md](CONTRIBUTING.md). By opening a pull request you accept
+the [Contributor License Agreement](CLA.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE), copyright Alexis Sánchez.
