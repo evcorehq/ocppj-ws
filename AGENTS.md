@@ -87,7 +87,6 @@ The `Makefile` is the same in every Go repository of the engine.
 
 - **Transport only.** The package imports `github.com/coder/websocket`
   and the standard library. It imports no other piece and no OCPP library.
-
 - **Spec first.** Every OCPP rule cites its section, table, requirement id
   or errata item. When the code and the spec differ, the spec wins. The spec
   source is the repository `aasanchez/ocpp.md` (`OCPP16.md`, `OCPP201.md`,
