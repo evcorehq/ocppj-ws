@@ -1,0 +1,30 @@
+// Package ocppjws is the WebSocket transport of OCPP-J on the CSMS side.
+//
+// It serves the WebSocket connection of a Charging Station and moves OCPP-J
+// text between the station and its caller. It understands none of that
+// text: it parses no message, tracks no CALL and holds no session.
+//
+// # What it does
+//
+//   - It is an [net/http.Handler]. The caller owns the listener and the TLS
+//     configuration.
+//   - It reads the Charging Station identity from the last segment of the
+//     URL path (OCPP-J 1.6 section 3.1.1; OCPP-J 2.0.1 and 2.1 section
+//     3.1.1).
+//   - Before the upgrade, it shows the caller the facts of the request: the
+//     identity, the offered subprotocols, the TLS state, the client
+//     certificate and the Authorization header. The caller accepts or
+//     refuses the connection and picks the subprotocol (OCPP-J 1.6 section
+//     3.2; OCPP-J 2.x section 3.3).
+//   - It moves text frames in both directions, unread.
+//   - It keeps the connection healthy: ping and pong, compression (RFC 7692,
+//     OCPP-J 2.x section 3.4), a message size limit and a clean close.
+//
+// # What it never does
+//
+// Parsing and validating OCPP-J messages belongs to ocpp16j, ocpp201j and
+// ocpp21j. Pending CALLs, timeouts, queues and the choice between two
+// connections of one station belong to ocppcore. Whether a station may
+// connect is the caller's decision. The package imports one WebSocket
+// library, github.com/coder/websocket, and the standard library.
+package ocppjws
