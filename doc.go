@@ -21,6 +21,14 @@
 //     compression (RFC 7692; OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section
 //     3.3, OCPP-J 2.1 section 3.4), a message size limit and a clean close.
 //
+// # Getting started
+//
+// Mount a [Handler] at the OCPP-J endpoint URL. Its Accept function gets
+// the [Handshake] and returns the subprotocol it picks, or a [*RefusalError].
+// Its Serve function gets each accepted [Conn] and calls [Conn.Read] and
+// [Conn.Write] until Read returns an error. ExampleHandler shows the whole
+// round trip.
+//
 // # What it never does
 //
 // Parsing and validating OCPP-J messages belongs to ocpp16j, ocpp201j and
