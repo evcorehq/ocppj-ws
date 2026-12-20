@@ -102,6 +102,7 @@ The handler sets these transport values:
 | No agreed subprotocol | Handshake without `Sec-WebSocket-Protocol`, then close with 1002 | OCPP-J 1.6 and 2.0.1 section 3.2; OCPP-J 2.1 section 3.3 |
 | `Origin` header | A request whose `Origin` names another host than `Host` gets 403. Stations normally send no `Origin` | RFC 6455 section 4.2.2 and 10.2; default of coder/websocket |
 | Close | `Conn.Close(code, reason)` sends the caller's code. `Conn.Read` wraps a `*CloseError` with the station's code and reason, or 1006 when the connection dropped | RFC 6455 section 7.1.5, 7.1.6 and 7.4.1 |
+| 401 refusal | Adds `WWW-Authenticate: Basic realm="OCPP", charset="UTF-8"` | RFC 9110 section 15.5.2; RFC 7617; security profiles 1 and 2 (OCPP 2.0.1 and 2.1 A00.FR.202, A00.FR.205) |
 | Binary message | `Read` returns `ErrBinaryMessage` and closes with 1003 | OCPP-J 1.6, 2.0.1 and 2.1 section 4.1.2 (UTF-8 JSON text) |
 
 ## Dependencies

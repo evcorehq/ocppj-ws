@@ -857,3 +857,24 @@ func checkCloseError(t *testing.T, err error, code int, reason string) {
 		t.Errorf("Error() = %q, want %q", closeErr.Error(), want)
 	}
 }
+
+func TestHandlerUnauthorizedAsksForBasic(t *testing.T) {
+	t.Parallel()
+
+	refuse := refuseWith(&ocppjws.RefusalError{
+		StatusCode: http.StatusUnauthorized,
+	})
+
+	server := httptest.NewServer(newHandler(refuse, echo))
+	defer server.Close()
+
+	_, response, err := dial(t, server, stationPath, dialOptions(ocpp16))
+	if err == nil {
+		t.Fatal("Dial: got no error, want a refused handshake")
+	}
+
+	want := `Basic realm="OCPP", charset="UTF-8"`
+	if got := response.header.Get("WWW-Authenticate"); got != want {
+		t.Errorf("WWW-Authenticate = %q, want %q", got, want)
+	}
+}
