@@ -12,8 +12,8 @@ the CSMS side. It holds only the transport layer:
 - the Charging Station identity, read from the last segment of the URL path
   (OCPP-J 1.6 section 3.1.1; OCPP-J 2.0.1 and 2.1 section 3.1.1);
 - the facts of the opening handshake, shown to the caller before the
-  upgrade, and the caller's answer (OCPP-J 1.6 section 3.2; OCPP-J 2.x
-  section 3.3);
+  upgrade, and the caller's answer (OCPP-J 1.6 and 2.0.1 section 3.2;
+  OCPP-J 2.1 section 3.3);
 - text frames in both directions, unread;
 - ping and pong, compression (RFC 7692), a message size limit and a clean
   close.
@@ -21,7 +21,8 @@ the CSMS side. It holds only the transport layer:
 It holds nothing else:
 
 - Parsing and validating OCPP-J messages belongs to `ocpp16j`, `ocpp201j`
-  and `ocpp21j`.
+  and `ocpp21j`. So do the identity rules of OCPP-J 2.0.1 and 2.1 section
+  3.1.1: the handler reads the identity and does not check it.
 - Pending CALLs, timeouts, queues, message order and the choice between two
   connections of one station belong to `ocppcore`.
 - Whether a station may connect is the caller's decision. In the engine the
