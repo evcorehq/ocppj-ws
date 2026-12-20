@@ -81,6 +81,7 @@ linters:
           allow:
             - $gostd
             - github.com/evcorehq/ocppj-ws
+            - github.com/coder/websocket
   exclusions:
     # Generated code (sqlc, buf, protoc) is not linted.
     generated: lax

@@ -61,8 +61,48 @@ go get github.com/evcorehq/ocppj-ws
 
 ## Usage
 
-The handler comes in the next change. This section then shows its package
-example.
+Mount a `Handler` at the OCPP-J endpoint URL. `Accept` sees the facts of
+each opening handshake and picks the subprotocol or refuses. `Serve` gets
+each accepted connection and moves its text messages.
+
+```go
+handler := &ocppjws.Handler{
+    Accept: func(_ context.Context, h ocppjws.Handshake) (string, error) {
+        if !known[h.Identity] {
+            return "", &ocppjws.RefusalError{StatusCode: http.StatusNotFound}
+        }
+        if slices.Contains(h.Subprotocols, "ocpp1.6") {
+            return "ocpp1.6", nil
+        }
+        return "", nil // No agreed subprotocol: the handler closes.
+    },
+    Serve: func(ctx context.Context, conn *ocppjws.Conn) {
+        for {
+            message, err := conn.Read(ctx)
+            if err != nil {
+                return
+            }
+            // Hand message to an OCPP-J library and a session.
+            _ = message
+        }
+    },
+}
+http.Handle("/ocpp/", handler)
+```
+
+`ExampleHandler` in the package documentation runs the whole round trip.
+
+The handler sets these transport values:
+
+| Value | Default | Source |
+| --- | --- | --- |
+| Compression | permessage-deflate without context takeover, when the station offers it | RFC 7692; OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section 3.3, OCPP-J 2.1 section 3.4 (the CSMS SHALL support it) |
+| `ReadLimit` | 1 MiB; a larger message closes with 1009 | RFC 6455 section 7.4.1. No OCPP-J section sets a limit |
+| `PingInterval` | 0: the CSMS sends no ping and answers the station's ping | OCPP-J 1.6, 2.0.1 and 2.1 section 5.3; configuration key `WebSocketPingInterval` |
+| No agreed subprotocol | Handshake without `Sec-WebSocket-Protocol`, then close with 1002 | OCPP-J 1.6 and 2.0.1 section 3.2; OCPP-J 2.1 section 3.3 |
+| `Origin` header | A request whose `Origin` names another host than `Host` gets 403. Stations normally send no `Origin` | RFC 6455 section 4.2.2 and 10.2; default of coder/websocket |
+| Close | `Conn.Close(code, reason)` sends the caller's code. `Conn.Read` wraps a `*CloseError` with the station's code and reason, or 1006 when the connection dropped | RFC 6455 section 7.1.5, 7.1.6 and 7.4.1 |
+| Binary message | `Read` returns `ErrBinaryMessage` and closes with 1003 | OCPP-J 1.6, 2.0.1 and 2.1 section 4.1.2 (UTF-8 JSON text) |
 
 ## Dependencies
 
@@ -71,7 +111,7 @@ modules:
 
 | Module | Why |
 | --- | --- |
-| None yet | The WebSocket library comes with the handler |
+| [`github.com/coder/websocket`](https://github.com/coder/websocket) | The WebSocket protocol (RFC 6455) and compression (RFC 7692). The plan lists it as the one outside module of ocppj-ws |
 
 ## Documentation
 

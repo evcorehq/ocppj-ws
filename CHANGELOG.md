@@ -18,3 +18,12 @@ with the section names of Conventional Changelog. The project follows
 
 - The module `github.com/evcorehq/ocppj-ws` and the package `ocppjws`,
   with its scope: the WebSocket transport of OCPP-J on the CSMS side.
+- `Handler`, the HTTP handler that serves the WebSocket of a Charging
+  Station: the identity from the last URL path segment, the `Handshake`
+  facts (identity, offered subprotocols, TLS state, client certificate,
+  Authorization header) for the caller's `AcceptFunc`, refusal by
+  `RefusalError`, compression (RFC 7692), `ReadLimit` and `PingInterval`.
+- `Conn`, an accepted connection that moves text messages unread and closes
+  with the caller's code and reason; `CloseError` with the station's close
+  code and reason (1006, `StatusAbnormalClosure`, for a drop); and
+  `ErrBinaryMessage`.

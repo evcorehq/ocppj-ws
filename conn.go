@@ -1,0 +1,123 @@
+package ocppjws
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/coder/websocket"
+)
+
+const (
+	// closeReasonBinary is the close reason when the station sends a
+	// binary message.
+	closeReasonBinary = "OCPP-J uses text messages"
+
+	// StatusAbnormalClosure is the close code of a [CloseError] when the
+	// connection dropped without a close frame (RFC 6455 section 7.1.5).
+	// It is never sent on the wire.
+	StatusAbnormalClosure = 1006
+)
+
+// ErrBinaryMessage is returned by [Conn.Read] when the station sends a
+// binary message. An OCPP-J message is JSON text in UTF-8 (OCPP-J 1.6,
+// 2.0.1 and 2.1 section 4.1.2), so it travels in a text message. Read
+// closes the connection with status 1003 Unsupported Data (RFC 6455
+// section 7.4.1).
+var ErrBinaryMessage = errors.New("ocppjws: binary message")
+
+// CloseError is the error that [Conn.Read] wraps when the connection is
+// closed. Code and Reason come from the close frame (RFC 6455 section 7.1.5
+// and 7.1.6). When the connection dropped without a close frame, Code is
+// [StatusAbnormalClosure] and Reason is empty.
+type CloseError struct {
+	// Reason is the close reason, or "" when there is none.
+	Reason string
+
+	// Code is the close code, for example 1000 Normal Closure or 1001
+	// Going Away (RFC 6455 section 7.4.1).
+	Code int
+}
+
+// Error returns the close code and reason.
+func (e *CloseError) Error() string {
+	return fmt.Sprintf("ocppjws: connection closed: %d %q", e.Code, e.Reason)
+}
+
+// Conn is an accepted WebSocket connection of one Charging Station. It
+// moves text messages in both directions and does not read them.
+//
+// One goroutine may call Read while others call Write and Close.
+type Conn struct {
+	socket      *websocket.Conn
+	identity    string
+	subprotocol string
+}
+
+// Identity returns the Charging Station identity read from the URL path.
+func (c *Conn) Identity() string {
+	return c.identity
+}
+
+// Subprotocol returns the subprotocol that the CSMS picked, for example
+// "ocpp1.6".
+func (c *Conn) Subprotocol() string {
+	return c.subprotocol
+}
+
+// Read returns the next text message from the station. It blocks until a
+// message arrives, ctx ends or the connection closes. After an error the
+// connection is closed, and every later call returns an error.
+//
+// When the connection is closed, the error wraps a [*CloseError] with the
+// close code and reason. Get them with errors.AsType[*CloseError].
+func (c *Conn) Read(ctx context.Context) ([]byte, error) {
+	messageType, message, err := c.socket.Read(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("ocppjws: read: %w: %w", closeError(err), err)
+	}
+
+	if messageType != websocket.MessageText {
+		_ = c.socket.Close(websocket.StatusUnsupportedData, closeReasonBinary)
+
+		return nil, ErrBinaryMessage
+	}
+
+	return message, nil
+}
+
+// Write sends message to the station as one text message. It does not
+// check the content.
+func (c *Conn) Write(ctx context.Context, message []byte) error {
+	err := c.socket.Write(ctx, websocket.MessageText, message)
+	if err != nil {
+		return fmt.Errorf("ocppjws: write: %w", err)
+	}
+
+	return nil
+}
+
+// Close closes the connection with the close code and reason (RFC 6455
+// section 7.1.2), for example 1000 Normal Closure, 1001 Going Away or 1008
+// Policy Violation (section 7.4.1). The code must be one that an endpoint
+// may send (section 7.4.1 and 7.4.2), and the reason at most 123 bytes of
+// UTF-8 (section 5.5). Close waits up to 5 seconds for the station's close
+// frame.
+func (c *Conn) Close(code int, reason string) error {
+	err := c.socket.Close(websocket.StatusCode(code), reason)
+	if err != nil {
+		return fmt.Errorf("ocppjws: close: %w", err)
+	}
+
+	return nil
+}
+
+// closeError returns the close code and reason of err, or
+// StatusAbnormalClosure when err holds no close frame.
+func closeError(err error) *CloseError {
+	if frame, ok := errors.AsType[websocket.CloseError](err); ok {
+		return &CloseError{Reason: frame.Reason, Code: int(frame.Code)}
+	}
+
+	return &CloseError{Reason: "", Code: StatusAbnormalClosure}
+}
