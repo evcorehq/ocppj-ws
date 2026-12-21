@@ -15,7 +15,8 @@
 //     identity, the offered subprotocols, the TLS state, the client
 //     certificate and the Authorization header. The caller accepts or
 //     refuses the connection and picks the subprotocol (OCPP-J 1.6 and
-//     2.0.1 section 3.2; OCPP-J 2.1 section 3.3).
+//     2.0.1 section 3.2; OCPP-J 2.1 section 3.3). [Negotiate] picks it in
+//     the station's order of preference.
 //   - It moves text frames in both directions, unread.
 //   - It keeps the connection healthy: ping and pong (OCPP-J section 5.3),
 //     compression (RFC 7692; OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section
