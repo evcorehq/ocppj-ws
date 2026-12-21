@@ -82,3 +82,60 @@ func ExampleHandler() {
 	// ocpp1.6
 	// [2,"1","Heartbeat",{}]
 }
+
+// A gateway node drains before it stops: it closes every station with 1001
+// Going Away and waits until each Serve function has returned. The stations
+// reconnect, to another node behind the same address.
+func ExampleHandler_Shutdown() {
+	const version = "ocpp2.0.1"
+
+	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+		for {
+			_, err := conn.Read(ctx)
+			if err != nil {
+				return // Tell the core that the station left.
+			}
+		}
+	}
+
+	accept := func(_ context.Context, h ocppjws.Handshake) (string, error) {
+		if slices.Contains(h.Subprotocols, version) {
+			return version, nil
+		}
+
+		return "", nil
+	}
+
+	//nolint:exhaustruct_v5 // The defaults of ReadLimit and PingInterval.
+	handler := &ocppjws.Handler{Accept: accept, Serve: serve}
+
+	server := httptest.NewServer(handler)
+	defer server.Close()
+
+	ctx := context.Background()
+	url := "ws" + strings.TrimPrefix(server.URL, "http") + "/ocpp/CP001"
+
+	//nolint:bodyclose,exhaustruct_v5 // No body after an upgrade.
+	station, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{
+		Subprotocols: []string{version},
+	})
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	closed := make(chan websocket.StatusCode)
+
+	go func() {
+		_, _, err := station.Read(ctx)
+		closed <- websocket.CloseStatus(err)
+	}()
+
+	err = handler.Shutdown(ctx, int(websocket.StatusGoingAway), "node stops")
+	fmt.Println(err)
+	fmt.Println(<-closed)
+	// Output:
+	// <nil>
+	// StatusGoingAway
+}

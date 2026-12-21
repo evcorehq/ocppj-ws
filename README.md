@@ -102,6 +102,7 @@ The handler sets these transport values:
 | Station identity | The last URL path segment, percent-decoded. An empty identity, or one that is not valid UTF-8, gets 404 before `Accept` runs | OCPP-J 1.6, 2.0.1 and 2.1 section 3.1.1 and 3.2 |
 | `Origin` header | A request whose `Origin` names another host than `Host` gets 403. Stations normally send no `Origin` | RFC 6455 section 4.2.2 and 10.2; default of coder/websocket |
 | Close | `Conn.Close(code, reason)` sends the caller's code. `Conn.Read` wraps a `*CloseError` with the station's code and reason, or 1006 when the connection dropped | RFC 6455 section 7.1.5, 7.1.6 and 7.4.1 |
+| Drain | `Handler.Shutdown(ctx, code, reason)` refuses new handshakes with 503, closes every open connection with the caller's code (1001 Going Away for a node that stops) and waits for each `Serve` to return. `net/http.Server.Shutdown` does not close WebSocket connections, so a program calls both | RFC 6455 section 7.1.2 and 7.4.1; OCPP-J 1.6 section 5.4 (the station reconnects) |
 | 401 refusal | Adds `WWW-Authenticate: Basic realm="OCPP", charset="UTF-8"` | RFC 9110 section 15.5.2; RFC 7617; security profiles 1 and 2 (OCPP 2.0.1 and 2.1 A00.FR.202, A00.FR.205) |
 | Binary message | `Read` returns `ErrBinaryMessage` and closes with 1003 | OCPP-J 1.6, 2.0.1 and 2.1 section 4.1.2 (UTF-8 JSON text) |
 

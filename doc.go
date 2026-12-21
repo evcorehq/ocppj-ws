@@ -21,6 +21,8 @@
 //   - It keeps the connection healthy: ping and pong (OCPP-J section 5.3),
 //     compression (RFC 7692; OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section
 //     3.3, OCPP-J 2.1 section 3.4), a message size limit and a clean close.
+//   - It drains: [Handler.Shutdown] closes every open connection with the
+//     caller's close code and waits for each Serve function to return.
 //
 // # Getting started
 //

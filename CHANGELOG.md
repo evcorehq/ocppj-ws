@@ -45,6 +45,11 @@ with the section names of Conventional Changelog. The project follows
   valid UTF-8, so `Handshake.Identity` is always valid UTF-8.
 - Fuzz target of the whole opening handshake (`FuzzServeHTTP`) and unit
   tests of the identity parser with the spec's example URLs.
+- `Handler.Shutdown(ctx, code, reason)` drains the handler before a gateway
+  node stops: it refuses new handshakes with 503, closes every open
+  connection with the caller's close code (1001 Going Away) and waits until
+  every `ServeFunc` has returned or `ctx` ends. `net/http.Server.Shutdown`
+  does not close hijacked connections, so this was missing.
 - The module `github.com/evcorehq/ocppj-ws` and the package `ocppjws`,
   with its scope: the WebSocket transport of OCPP-J on the CSMS side.
 - `Handler`, the HTTP handler that serves the WebSocket of a Charging

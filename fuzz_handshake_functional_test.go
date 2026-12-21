@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync"
 	"testing"
 )
 
@@ -58,6 +59,10 @@ func FuzzServeHTTP(f *testing.F) {
 			Serve:        func(context.Context, *Conn) {},
 			ReadLimit:    noLimit,
 			PingInterval: noLimit,
+			mu:           sync.Mutex{},
+			sockets:      nil,
+			serving:      sync.WaitGroup{},
+			closing:      false,
 		}
 
 		recorder := httptest.NewRecorder()
