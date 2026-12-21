@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -55,6 +56,13 @@ const (
 	// closeReasonNoSubprotocol is the close reason when the CSMS agrees to
 	// none of the offered subprotocols.
 	closeReasonNoSubprotocol = "no agreed subprotocol"
+
+	// closeReasonShutdown is the close reason of a connection that opens
+	// while Shutdown runs.
+	closeReasonShutdown = "shutting down"
+
+	// oneRequest is the count of one request that ServeHTTP serves.
+	oneRequest = 1
 )
 
 // Handshake holds the facts of an opening handshake (RFC 6455 section 4)
@@ -154,7 +162,10 @@ func (r *RefusalError) statusCode() int {
 //     returns.
 //
 // Accept and Serve are required. A Handler without them answers every
-// request with 500 Internal Server Error.
+// request with 500 Internal Server Error. After [Handler.Shutdown] it
+// answers every request with 503 Service Unavailable.
+//
+// A Handler must not be copied after first use.
 type Handler struct {
 	// Accept decides on each connection before the upgrade.
 	Accept AcceptFunc
@@ -174,6 +185,19 @@ type Handler struct {
 	// own ping (configuration key WebSocketPingInterval; OCPP-J section
 	// 5.3) still gets its pong.
 	PingInterval time.Duration
+
+	// mu guards closing and sockets.
+	mu sync.Mutex
+
+	// sockets holds the open connections, for Shutdown.
+	sockets map[*websocket.Conn]struct{}
+
+	// serving counts the requests that ServeHTTP still serves, handshakes
+	// included.
+	serving sync.WaitGroup
+
+	// closing is true once Shutdown has started.
+	closing bool
 }
 
 // ServeHTTP serves one opening handshake and, once accepted, the
@@ -221,11 +245,64 @@ func (h *Handler) ServeHTTP(
 	h.upgrade(writer, request, identity, subprotocol)
 }
 
+// Shutdown drains the Handler, for example before a gateway node stops.
+// It refuses every new handshake with 503 Service Unavailable, closes every
+// open connection with code and reason (RFC 6455 section 7.1.2; 1001 Going
+// Away for a server that goes down, section 7.4.1), and waits until every
+// [ServeFunc] has returned. A handshake whose [AcceptFunc] still runs gets
+// 503 once Accept returns.
+//
+// Each [Conn.Read] then returns an error that wraps a [*CloseError]. The
+// context of each ServeFunc stays open, so a ServeFunc can still report the
+// close to its caller.
+//
+// When ctx ends first, Shutdown returns an error that wraps ctx.Err(), and
+// the connections that are still open close on their own when their
+// ServeFunc returns. Shutdown does not stop the listener:
+// [net/http.Server.Shutdown] does that, and does not close a WebSocket
+// connection, so a program calls both. The Handler refuses handshakes for
+// good after Shutdown.
+func (h *Handler) Shutdown(ctx context.Context, code int, reason string) error {
+	h.mu.Lock()
+	h.closing = true
+	open := make([]*websocket.Conn, noLimit, len(h.sockets))
+
+	for socket := range h.sockets {
+		open = append(open, socket)
+	}
+	h.mu.Unlock()
+
+	for _, socket := range open {
+		go func() { _ = socket.Close(websocket.StatusCode(code), reason) }()
+	}
+
+	served := make(chan struct{})
+
+	go func() {
+		h.serving.Wait()
+		close(served)
+	}()
+
+	select {
+	case <-served:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("ocppjws: shutdown: %w", ctx.Err())
+	}
+}
+
 func (h *Handler) upgrade(
 	writer http.ResponseWriter,
 	request *http.Request,
 	identity, subprotocol string,
 ) {
+	if !h.begin() {
+		httpError(writer, http.StatusServiceUnavailable)
+
+		return
+	}
+	defer h.serving.Done()
+
 	var offer []string
 	if subprotocol != "" {
 		offer = []string{subprotocol}
@@ -254,9 +331,26 @@ func (h *Handler) upgrade(
 		return
 	}
 
+	h.serve(request.Context(), socket, identity, subprotocol)
+}
+
+// serve runs Serve on an upgraded connection with an agreed subprotocol,
+// then closes the connection.
+func (h *Handler) serve(
+	parent context.Context,
+	socket *websocket.Conn,
+	identity, subprotocol string,
+) {
+	if !h.track(socket) {
+		_ = socket.Close(websocket.StatusGoingAway, closeReasonShutdown)
+
+		return
+	}
+	defer h.untrack(socket)
+
 	socket.SetReadLimit(h.readLimit())
 
-	ctx, cancel := context.WithCancel(request.Context())
+	ctx, cancel := context.WithCancel(parent)
 
 	var pinger sync.WaitGroup
 	if h.PingInterval > noLimit {
@@ -273,6 +367,47 @@ func (h *Handler) upgrade(
 	pinger.Wait()
 
 	_ = socket.Close(websocket.StatusNormalClosure, "")
+}
+
+// begin counts a request as served, or returns false once Shutdown has
+// started.
+func (h *Handler) begin() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.closing {
+		return false
+	}
+
+	h.serving.Add(oneRequest)
+
+	return true
+}
+
+// track adds an open connection, or returns false once Shutdown has
+// started: Shutdown would not see it.
+func (h *Handler) track(socket *websocket.Conn) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.closing {
+		return false
+	}
+
+	if h.sockets == nil {
+		h.sockets = make(map[*websocket.Conn]struct{})
+	}
+
+	h.sockets[socket] = struct{}{}
+
+	return true
+}
+
+func (h *Handler) untrack(socket *websocket.Conn) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	delete(h.sockets, socket)
 }
 
 func (h *Handler) readLimit() int64 {
