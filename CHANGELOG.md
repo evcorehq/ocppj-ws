@@ -32,6 +32,9 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- `ErrMessageTooBig`: `Conn.Read` returns an error that wraps it, and a
+  `*CloseError` with code 1009, when the station sends a message larger than
+  the `ReadLimit`. Before, the error looked like a dropped connection (1006).
 - The module `github.com/evcorehq/ocppj-ws` and the package `ocppjws`,
   with its scope: the WebSocket transport of OCPP-J on the CSMS side.
 - `Handler`, the HTTP handler that serves the WebSocket of a Charging
