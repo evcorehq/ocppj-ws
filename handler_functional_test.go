@@ -1,3 +1,5 @@
+//go:build !unit && !integration
+
 package ocppjws_test
 
 import (
@@ -14,7 +16,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -38,6 +42,7 @@ const (
 	binaryByte   = 0x01
 	oneHandshake = 1
 	oneByte      = 1
+	writers      = 16
 
 	defaultLimit = 0
 	noPing       = 0
@@ -583,6 +588,85 @@ func TestConnWriteAfterClose(t *testing.T) {
 	if <-closeErr == nil {
 		t.Error("second Close: got no error")
 	}
+}
+
+// One goroutine may call Read while others call Write (Conn godoc): many
+// writers on one Conn at once each deliver one whole text message.
+func TestConnConcurrentWrites(t *testing.T) {
+	t.Parallel()
+
+	writeErrs := make(chan error, writers)
+	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+		writeAtOnce(ctx, conn, writeErrs)
+
+		_, _ = conn.Read(ctx)
+	}
+
+	server := httptest.NewServer(newHandler(acceptFirst, serve))
+	defer server.Close()
+
+	conn, _, err := dial(t, server, stationPath, dialOptions(ocpp16))
+	if err != nil {
+		t.Fatalf(formatDial, err)
+	}
+
+	got := readAll(t, conn, writers)
+
+	for err := range writeErrs {
+		if err != nil {
+			t.Errorf(formatWrite, err)
+		}
+	}
+
+	slices.Sort(got)
+
+	want := writerMessages()
+	slices.Sort(want)
+
+	if !slices.Equal(got, want) {
+		t.Errorf("station read %q, want %q", got, want)
+	}
+}
+
+// writeAtOnce writes writerMessages on conn, each from its own goroutine,
+// all at once, and sends each Write error to errs, then closes it.
+func writeAtOnce(ctx context.Context, conn *ocppjws.Conn, errs chan<- error) {
+	var group sync.WaitGroup
+
+	for _, message := range writerMessages() {
+		group.Go(func() { errs <- conn.Write(ctx, []byte(message)) })
+	}
+
+	group.Wait()
+	close(errs)
+}
+
+// writerMessages returns one message per writer: its number.
+func writerMessages() []string {
+	messages := make([]string, writers)
+	for writer := range messages {
+		messages[writer] = strconv.Itoa(writer)
+	}
+
+	return messages
+}
+
+// readAll reads count text messages as a station.
+func readAll(t *testing.T, conn *websocket.Conn, count int) []string {
+	t.Helper()
+
+	got := make([]string, count)
+
+	for index := range got {
+		_, message, err := conn.Read(t.Context())
+		if err != nil {
+			t.Fatalf("Read: %v", err)
+		}
+
+		got[index] = string(message)
+	}
+
+	return got
 }
 
 func TestHandlerReadLimit(t *testing.T) {
