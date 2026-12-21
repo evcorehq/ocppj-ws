@@ -17,6 +17,10 @@ const (
 	// connection dropped without a close frame (RFC 6455 section 7.1.5).
 	// It is never sent on the wire.
 	StatusAbnormalClosure = 1006
+
+	// statusMessageTooBig is the close code that the Handler sends when a
+	// message is larger than its ReadLimit (RFC 6455 section 7.4.1).
+	statusMessageTooBig = 1009
 )
 
 // ErrBinaryMessage is returned by [Conn.Read] when the station sends a
@@ -25,6 +29,12 @@ const (
 // closes the connection with status 1003 Unsupported Data (RFC 6455
 // section 7.4.1).
 var ErrBinaryMessage = errors.New("ocppjws: binary message")
+
+// ErrMessageTooBig is returned by [Conn.Read] when the station sends a
+// message larger than the ReadLimit of the [Handler]. Read closes the
+// connection with status 1009 Message Too Big (RFC 6455 section 7.4.1), and
+// the error also wraps a [*CloseError] with that code and no reason.
+var ErrMessageTooBig = errors.New("ocppjws: message too big")
 
 // CloseError is the error that [Conn.Read] wraps when the connection is
 // closed. Code and Reason come from the close frame (RFC 6455 section 7.1.5
@@ -70,9 +80,16 @@ func (c *Conn) Subprotocol() string {
 // connection is closed, and every later call returns an error.
 //
 // When the connection is closed, the error wraps a [*CloseError] with the
-// close code and reason. Get them with errors.AsType[*CloseError].
+// close code and reason. Get them with errors.AsType[*CloseError]. When the
+// station sent a message larger than the ReadLimit, the error also wraps
+// [ErrMessageTooBig].
 func (c *Conn) Read(ctx context.Context) ([]byte, error) {
 	messageType, message, err := c.socket.Read(ctx)
+	if errors.Is(err, websocket.ErrMessageTooBig) {
+		return nil, fmt.Errorf("ocppjws: read: %w: %w", ErrMessageTooBig,
+			&CloseError{Reason: "", Code: statusMessageTooBig})
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("ocppjws: read: %w: %w", closeError(err), err)
 	}

@@ -672,7 +672,13 @@ func readAll(t *testing.T, conn *websocket.Conn, count int) []string {
 func TestHandlerReadLimit(t *testing.T) {
 	t.Parallel()
 
-	handler := newHandler(acceptFirst, echo)
+	readErr := make(chan error, oneHandshake)
+	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+		_, err := conn.Read(ctx)
+		readErr <- err
+	}
+
+	handler := newHandler(acceptFirst, serve)
 	handler.ReadLimit = smallLimit
 
 	server := httptest.NewServer(handler)
@@ -695,6 +701,17 @@ func TestHandlerReadLimit(t *testing.T) {
 	status := websocket.CloseStatus(err)
 	if status != websocket.StatusMessageTooBig {
 		t.Errorf(formatCloseStatus, status, websocket.StatusMessageTooBig)
+	}
+
+	// RFC 6455 section 7.4.1: 1009 Message Too Big.
+	err = <-readErr
+	if !errors.Is(err, ocppjws.ErrMessageTooBig) {
+		t.Errorf("Read error = %v, want ErrMessageTooBig", err)
+	}
+
+	closed, ok := errors.AsType[*ocppjws.CloseError](err)
+	if !ok || closed.Code != int(websocket.StatusMessageTooBig) {
+		t.Errorf("Read error = %v, want a CloseError with code 1009", err)
 	}
 }
 

@@ -162,7 +162,8 @@ type Handler struct {
 
 	// ReadLimit is the largest message, in bytes, that the Handler reads.
 	// A larger message closes the connection with status 1009 Message Too
-	// Big (RFC 6455 section 7.4.1). Zero means 1 MiB.
+	// Big (RFC 6455 section 7.4.1), and [Conn.Read] returns an error that
+	// wraps [ErrMessageTooBig]. Zero means 1 MiB.
 	ReadLimit int64
 
 	// PingInterval is the time between two pings that the CSMS sends. A
