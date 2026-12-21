@@ -35,6 +35,13 @@ with the section names of Conventional Changelog. The project follows
 - `ErrMessageTooBig`: `Conn.Read` returns an error that wraps it, and a
   `*CloseError` with code 1009, when the station sends a message larger than
   the `ReadLimit`. Before, the error looked like a dropped connection (1006).
+- `Negotiate` picks the subprotocol from the CSMS's supported list in the
+  station's order of preference (RFC 6455 section 4.1; OCPP-J 1.6
+  section 3.1.3 shows it; section 3.2).
+- `Handler` answers 404 when the percent-decoded station identity is not
+  valid UTF-8, so `Handshake.Identity` is always valid UTF-8.
+- Fuzz target of the whole opening handshake (`FuzzServeHTTP`) and unit
+  tests of the identity parser with the spec's example URLs.
 - The module `github.com/evcorehq/ocppj-ws` and the package `ocppjws`,
   with its scope: the WebSocket transport of OCPP-J on the CSMS side.
 - `Handler`, the HTTP handler that serves the WebSocket of a Charging

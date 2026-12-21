@@ -8,16 +8,18 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 const fuzzPathPrefix = "/ocpp/"
 
 // FuzzIdentityFromPath checks the parser of the station identity, the last
 // segment of the URL path (OCPP-J 1.6 section 3.1.1). An identity without a
-// path separator round-trips through the escaped path of a URL.
+// path separator round-trips through the escaped path of a URL, unless it is
+// not valid UTF-8: then the parser finds no identity.
 func FuzzIdentityFromPath(f *testing.F) {
 	for _, seed := range []string{
-		"CP001", "", "CP 001", "CP%2F001", "ünïcode", "a/b", "%", "%zz",
+		testIdentity, "", "CP 001", "CP%2F001", "ünïcode", "a/b", "%", "%zz",
 	} {
 		f.Add(seed)
 	}
@@ -32,9 +34,14 @@ func FuzzIdentityFromPath(f *testing.F) {
 			return
 		}
 
-		if got != identity {
+		want := identity
+		if !utf8.ValidString(identity) {
+			want = ""
+		}
+
+		if got != want {
 			t.Errorf("identityFromPath(%q) = %q, want %q",
-				location.EscapedPath(), got, identity)
+				location.EscapedPath(), got, want)
 		}
 	})
 }
@@ -45,7 +52,7 @@ func FuzzIdentityFromPath(f *testing.F) {
 // joining the names and parsing them again gives the same names.
 func FuzzSubprotocols(f *testing.F) {
 	for _, seed := range []string{
-		"ocpp1.6", "ocpp2.0.1, ocpp1.6", "", " , ,", "ocpp1.6,,ocpp2.1",
+		testOCPP16, "ocpp2.0.1, ocpp1.6", "", " , ,", "ocpp1.6,,ocpp2.1",
 	} {
 		f.Add(seed)
 	}

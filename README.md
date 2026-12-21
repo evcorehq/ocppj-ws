@@ -71,10 +71,9 @@ handler := &ocppjws.Handler{
         if !known[h.Identity] {
             return "", &ocppjws.RefusalError{StatusCode: http.StatusNotFound}
         }
-        if slices.Contains(h.Subprotocols, "ocpp1.6") {
-            return "ocpp1.6", nil
-        }
-        return "", nil // No agreed subprotocol: the handler closes.
+        // The station's order of preference wins. "" means no agreed
+        // subprotocol: the handler completes the handshake and closes.
+        return ocppjws.Negotiate(h.Subprotocols, []string{"ocpp1.6"}), nil
     },
     Serve: func(ctx context.Context, conn *ocppjws.Conn) {
         for {
@@ -100,6 +99,7 @@ The handler sets these transport values:
 | `ReadLimit` | 1 MiB; a larger message closes with 1009, and `Read` returns `ErrMessageTooBig` | RFC 6455 section 7.4.1. No OCPP-J section sets a limit |
 | `PingInterval` | 0: the CSMS sends no ping and answers the station's ping | OCPP-J 1.6, 2.0.1 and 2.1 section 5.3; configuration key `WebSocketPingInterval` |
 | No agreed subprotocol | Handshake without `Sec-WebSocket-Protocol`, then close with 1002 | OCPP-J 1.6 and 2.0.1 section 3.2; OCPP-J 2.1 section 3.3 |
+| Station identity | The last URL path segment, percent-decoded. An empty identity, or one that is not valid UTF-8, gets 404 before `Accept` runs | OCPP-J 1.6, 2.0.1 and 2.1 section 3.1.1 and 3.2 |
 | `Origin` header | A request whose `Origin` names another host than `Host` gets 403. Stations normally send no `Origin` | RFC 6455 section 4.2.2 and 10.2; default of coder/websocket |
 | Close | `Conn.Close(code, reason)` sends the caller's code. `Conn.Read` wraps a `*CloseError` with the station's code and reason, or 1006 when the connection dropped | RFC 6455 section 7.1.5, 7.1.6 and 7.4.1 |
 | 401 refusal | Adds `WWW-Authenticate: Basic realm="OCPP", charset="UTF-8"` | RFC 9110 section 15.5.2; RFC 7617; security profiles 1 and 2 (OCPP 2.0.1 and 2.1 A00.FR.202, A00.FR.205) |

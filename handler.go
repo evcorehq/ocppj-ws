@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/coder/websocket"
 )
@@ -71,7 +72,7 @@ type Handshake struct {
 
 	// Identity is the Charging Station identity: the last segment of the
 	// URL path, percent-decoded (OCPP-J 1.6, 2.0.1 and 2.1 section
-	// 3.1.1). It is never empty.
+	// 3.1.1). It is never empty and always valid UTF-8.
 	Identity string
 
 	// Authorization is the value of the Authorization header, or "" when
@@ -79,8 +80,9 @@ type Handshake struct {
 	Authorization string
 
 	// Subprotocols lists the values of the Sec-WebSocket-Protocol header,
-	// in the order of the station's preference (OCPP-J 1.6, 2.0.1 and 2.1
-	// section 3.1.2). It is empty when the station offers none.
+	// in the order of the station's preference (RFC 6455 section 4.1;
+	// OCPP-J 1.6, 2.0.1 and 2.1 section 3.1.2 name the values). It is
+	// empty when the station offers none.
 	Subprotocols []string
 }
 
@@ -143,7 +145,7 @@ func (r *RefusalError) statusCode() int {
 //  1. answers 426 Upgrade Required when the request is not a WebSocket
 //     upgrade;
 //  2. answers 404 Not Found when the URL path holds no Charging Station
-//     identity;
+//     identity, or one that is not valid UTF-8 once percent-decoded;
 //  3. calls Accept with the [Handshake];
 //  4. completes the upgrade with the subprotocol Accept picked, with
 //     compression (RFC 7692; OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section
@@ -328,7 +330,8 @@ func headerHasToken(header http.Header, key, token string) bool {
 }
 
 // identityFromPath returns the last segment of the URL path,
-// percent-decoded (RFC 3986), or "" when there is none.
+// percent-decoded (RFC 3986), or "" when there is none or when it is not
+// valid UTF-8.
 func identityFromPath(location *url.URL) string {
 	path := location.EscapedPath()
 	start := strings.LastIndexByte(path, pathSeparator) + pathSeparatorLength
@@ -337,8 +340,30 @@ func identityFromPath(location *url.URL) string {
 	// EscapedPath always returns a valid escaping, so PathUnescape cannot
 	// fail here.
 	identity, _ := url.PathUnescape(segment)
+	if !utf8.ValidString(identity) {
+		return ""
+	}
 
 	return identity
+}
+
+// Negotiate returns the first subprotocol in offered that supported also
+// holds, or "" when there is none. offered is the station's list,
+// [Handshake].Subprotocols, in its order of preference (RFC 6455 section
+// 4.1; OCPP-J 1.6 section 3.1.3 shows it), so the station's preference wins
+// over the order of supported. Names match exactly, case included.
+//
+// An [AcceptFunc] can return its result as the picked subprotocol: "" then
+// means that the CSMS agrees to none of the offered subprotocols (OCPP-J
+// 1.6 and 2.0.1 section 3.2; OCPP-J 2.1 section 3.3).
+func Negotiate(offered, supported []string) string {
+	for _, name := range offered {
+		if slices.Contains(supported, name) {
+			return name
+		}
+	}
+
+	return ""
 }
 
 func newHandshake(request *http.Request, identity string) Handshake {
