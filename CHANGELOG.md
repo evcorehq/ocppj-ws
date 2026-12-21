@@ -36,7 +36,8 @@ with the section names of Conventional Changelog. The project follows
   `*CloseError` with code 1009, when the station sends a message larger than
   the `ReadLimit`. Before, the error looked like a dropped connection (1006).
 - `Negotiate` picks the subprotocol from the CSMS's supported list in the
-  station's order of preference (OCPP-J 1.6 section 3.1.2 and 3.2).
+  station's order of preference (RFC 6455 section 4.1; OCPP-J 1.6
+  section 3.1.3 shows it; section 3.2).
 - `Handler` answers 404 when the percent-decoded station identity is not
   valid UTF-8, so `Handshake.Identity` is always valid UTF-8.
 - Fuzz target of the whole opening handshake (`FuzzServeHTTP`) and unit

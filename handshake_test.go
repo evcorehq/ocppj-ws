@@ -63,7 +63,8 @@ func TestIdentityFromPath(t *testing.T) {
 }
 
 // TestNegotiate checks that the station's order of preference picks the
-// subprotocol (OCPP-J 1.6 section 3.1.2 and 3.2).
+// subprotocol (RFC 6455 section 4.1; OCPP-J 1.6 section 3.1.3 shows it;
+// section 3.2).
 func TestNegotiate(t *testing.T) {
 	t.Parallel()
 

@@ -80,8 +80,9 @@ type Handshake struct {
 	Authorization string
 
 	// Subprotocols lists the values of the Sec-WebSocket-Protocol header,
-	// in the order of the station's preference (OCPP-J 1.6, 2.0.1 and 2.1
-	// section 3.1.2). It is empty when the station offers none.
+	// in the order of the station's preference (RFC 6455 section 4.1;
+	// OCPP-J 1.6, 2.0.1 and 2.1 section 3.1.2 name the values). It is
+	// empty when the station offers none.
 	Subprotocols []string
 }
 
@@ -347,10 +348,10 @@ func identityFromPath(location *url.URL) string {
 }
 
 // Negotiate returns the first subprotocol in offered that supported also
-// holds, or "" when there is none. offered is the station's list, in its
-// order of preference (OCPP-J 1.6 section 3.1.2; [Handshake].Subprotocols),
-// so the station's preference wins over the order of supported. Names match
-// exactly, case included.
+// holds, or "" when there is none. offered is the station's list,
+// [Handshake].Subprotocols, in its order of preference (RFC 6455 section
+// 4.1; OCPP-J 1.6 section 3.1.3 shows it), so the station's preference wins
+// over the order of supported. Names match exactly, case included.
 //
 // An [AcceptFunc] can return its result as the picked subprotocol: "" then
 // means that the CSMS agrees to none of the offered subprotocols (OCPP-J
