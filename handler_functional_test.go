@@ -344,13 +344,19 @@ func TestHandlerHandshakeFacts(t *testing.T) {
 	options.HTTPHeader = http.Header{}
 	options.HTTPHeader.Set("Authorization", "Basic Q1AwMDE6c2VjcmV0")
 	options.CompressionMode = websocket.CompressionNoContextTakeover
+	options.Host = "operator-a.example.com"
 
 	conn, response, err := dial(t, server, "/ocpp/RDAM%20123", options)
 	if err != nil {
 		t.Fatalf(formatDial, err)
 	}
 
-	checkPlainHandshake(t, <-got)
+	handshake := <-got
+	checkPlainHandshake(t, handshake)
+
+	if handshake.Host != options.Host {
+		t.Errorf("Host = %q, want %q", handshake.Host, options.Host)
+	}
 
 	if conn.Subprotocol() != ocpp201 {
 		t.Errorf("subprotocol = %q, want %q", conn.Subprotocol(), ocpp201)

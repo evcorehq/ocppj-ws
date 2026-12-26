@@ -12,9 +12,9 @@
 //     URL path (OCPP-J 1.6 section 3.1.1; OCPP-J 2.0.1 and 2.1 section
 //     3.1.1).
 //   - Before the upgrade, it shows the caller the facts of the request: the
-//     identity, the offered subprotocols, the TLS state, the client
-//     certificate and the Authorization header. The caller accepts or
-//     refuses the connection and picks the subprotocol (OCPP-J 1.6 and
+//     identity, the host name, the offered subprotocols, the TLS state, the
+//     client certificate and the Authorization header. The caller accepts
+//     or refuses the connection and picks the subprotocol (OCPP-J 1.6 and
 //     2.0.1 section 3.2; OCPP-J 2.1 section 3.3). [Negotiate] picks it in
 //     the station's order of preference.
 //   - It moves text frames in both directions, unread.

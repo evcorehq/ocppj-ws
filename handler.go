@@ -83,6 +83,12 @@ type Handshake struct {
 	// 3.1.1). It is never empty and always valid UTF-8.
 	Identity string
 
+	// Host is the host name that the station connects to, from the Host
+	// header (RFC 9112 section 3.2), with the port when the header has one.
+	// The caller can read from it which OCPP-J endpoint URL the station
+	// uses, when it serves more than one (section 3.1.1).
+	Host string
+
 	// Authorization is the value of the Authorization header, or "" when
 	// the header is missing. Security profiles 1 and 2 need it.
 	Authorization string
@@ -512,6 +518,7 @@ func newHandshake(request *http.Request, identity string) Handshake {
 		TLS:               request.TLS,
 		ClientCertificate: clientCertificate,
 		Identity:          identity,
+		Host:              request.Host,
 		Authorization:     request.Header.Get("Authorization"),
 		Subprotocols:      subprotocols(request.Header),
 	}

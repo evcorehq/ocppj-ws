@@ -12,6 +12,12 @@ with the section names of Conventional Changelog. The project follows
 
 - A release tag must have a signature of the maintainer again.
 
+### Features
+
+- `Handshake` has the new field `Host`, the host name of the request, so a
+  caller that serves more than one OCPP-J endpoint URL can tell which one the
+  station uses.
+
 ## [v0.1.0] - 2026-12-26
 
 The first release. The API can change in any version before v1.0.0.
