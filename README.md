@@ -30,7 +30,7 @@ logger.
 | --- | --- |
 | Serves the WebSocket on the CSMS side, as an HTTP handler | OCPP-J 1.6 section 3; OCPP-J 2.x section 3 |
 | Reads the Charging Station identity from the last segment of the URL path | OCPP-J 1.6 section 3.1.1; OCPP-J 2.x section 3.1.1 |
-| Shows the caller the facts of the request before the upgrade: identity, offered subprotocols, TLS state, client certificate, Authorization header | OCPP-J 1.6, 2.0.1 and 2.1 section 3.1.2 (offered subprotocols); OCPP-J 1.6 and 2.0.1 section 3.2, OCPP-J 2.1 section 3.3 (server response). The security profiles need these facts; the caller applies them |
+| Shows the caller the facts of the request before the upgrade: identity, host name, offered subprotocols, TLS state, client certificate, Authorization header | OCPP-J 1.6, 2.0.1 and 2.1 section 3.1.2 (offered subprotocols); OCPP-J 1.6 and 2.0.1 section 3.2, OCPP-J 2.1 section 3.3 (server response). The security profiles need these facts; the caller applies them |
 | Accepts or refuses the connection with the caller's answer, and completes the handshake with the subprotocol the caller picked | OCPP-J 1.6 and 2.0.1 section 3.2; OCPP-J 2.1 section 3.3 |
 | Moves text frames in both directions, unread | OCPP-J 1.6 section 4; OCPP-J 2.x section 4 |
 | Keeps the connection healthy: ping and pong, compression (RFC 7692), a message size limit, a clean close | RFC 6455; compression: OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section 3.3, OCPP-J 2.1 section 3.4; ping: OCPP-J 1.6, 2.0.1 and 2.1 section 5.3 |
