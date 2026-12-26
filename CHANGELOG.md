@@ -8,6 +8,10 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Build System
+
+- A release tag must have a signature of the maintainer again.
+
 ## [v0.1.0] - 2026-12-26
 
 The first release. The API can change in any version before v1.0.0.

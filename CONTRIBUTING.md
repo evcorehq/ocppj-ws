@@ -86,21 +86,21 @@ stay under one license holder and be relicensed in the future.
 
 ## Releasing
 
-Only the maintainer releases. A tag is annotated, and needs no signature for
-now.
+Only the maintainer releases, from a machine with GPG set up, because every
+tag is signed and annotated.
 
 1. Move the `Unreleased` lines of `CHANGELOG.md` to a new section for the
    version, in a pull request, and merge it.
 2. Run `make release-check` on `main` and check the suggested version.
 3. Run `scripts/release.sh vX.Y.Z` on an up-to-date `main`. The script checks
    the tree, finds the `CHANGELOG.md` section of the version, runs
-   `make check`, creates the tag, pushes it and publishes the
+   `make check`, creates the signed tag, pushes it and publishes the
    GitHub release with that section as notes.
 
-The Release workflow checks that a pushed `v*` tag is annotated. If the tag has
-a signature, it must come from a GPG key of the maintainer's GitHub account
-(`https://github.com/aasanchez.gpg`). The workflow then creates the GitHub
-release from `CHANGELOG.md` if the script did not.
+The Release workflow checks that a pushed `v*` tag is annotated and that
+`git tag -v` accepts its signature, using the GPG keys of the maintainer's
+GitHub account (`https://github.com/aasanchez.gpg`). It then creates the
+GitHub release from `CHANGELOG.md` if the script did not.
 
 ## Code of Conduct
 
