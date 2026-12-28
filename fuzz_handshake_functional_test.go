@@ -1,6 +1,6 @@
 //go:build !unit && !integration
 
-package ocppjws
+package ocppws
 
 import (
 	"context"

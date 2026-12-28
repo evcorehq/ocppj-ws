@@ -1,6 +1,6 @@
 //go:build !functional && !integration
 
-package ocppjws
+package ocppws
 
 import (
 	"net/url"

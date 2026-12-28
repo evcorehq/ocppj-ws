@@ -1,13 +1,13 @@
 # AGENTS.md
 
-This file is for people and coding agents who change `ocppj-ws`. It lists
+This file is for people and coding agents who change `ocppws`. It lists
 the tools you need, the commands to run and the rules of the project.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains the pull request process.
 
 ## What this repository is
 
-`ocppj-ws` (Go package `ocppjws`) is the WebSocket transport of OCPP-J on
-the CSMS side. It holds only the transport layer:
+`ocppws` is the WebSocket transport of OCPP-J on the CSMS side. It holds only
+the transport layer:
 
 - the HTTP handler that serves the WebSocket of a Charging Station;
 - the Charging Station identity, read from the last segment of the URL path

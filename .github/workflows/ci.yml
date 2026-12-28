@@ -292,6 +292,15 @@ jobs:
           trap 'git worktree remove --force "${worktree}" >/dev/null 2>&1 || true' EXIT
           git worktree add --detach "${worktree}" "${base}" >/dev/null
 
+          # A commit that renames the module breaks every import. The two
+          # sides have no package path in common, so there is nothing to
+          # compare.
+          old_module="$(cd "${worktree}" && GOWORK=off go list -m)"
+          if [[ "${old_module}" != "${MODULE}" ]]; then
+            echo "::notice::The module path changed from ${old_module} to ${MODULE}; skipping apidiff."
+            exit 0
+          fi
+
           # apidiff loads packages from the current module, so write the
           # old API to an export file from inside the old worktree.
           (cd "${worktree}" && GOWORK=off go mod download \

@@ -1,6 +1,6 @@
 //go:build !unit && !integration
 
-package ocppjws_test
+package ocppws_test
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	ocppjws "github.com/evcorehq/ocppj-ws"
+	"github.com/evcorehq/ocppws"
 )
 
 // The CSMS accepts known stations on OCPP 1.6 and echoes each message. A
@@ -22,9 +22,9 @@ func ExampleHandler() {
 
 	known := map[string]bool{"CP001": true}
 
-	accept := func(_ context.Context, h ocppjws.Handshake) (string, error) {
+	accept := func(_ context.Context, h ocppws.Handshake) (string, error) {
 		if !known[h.Identity] {
-			return "", &ocppjws.RefusalError{StatusCode: http.StatusNotFound}
+			return "", &ocppws.RefusalError{StatusCode: http.StatusNotFound}
 		}
 
 		if slices.Contains(h.Subprotocols, "ocpp1.6") {
@@ -34,7 +34,7 @@ func ExampleHandler() {
 		return "", nil // No agreed subprotocol: the handler closes.
 	}
 
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		for {
 			message, err := conn.Read(ctx)
 			if err != nil {
@@ -48,7 +48,7 @@ func ExampleHandler() {
 		}
 	}
 
-	server := httptest.NewServer(&ocppjws.Handler{
+	server := httptest.NewServer(&ocppws.Handler{
 		Accept:       accept,
 		Serve:        serve,
 		ReadLimit:    oneMiB,
@@ -89,7 +89,7 @@ func ExampleHandler() {
 func ExampleHandler_Shutdown() {
 	const version = "ocpp2.0.1"
 
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		for {
 			_, err := conn.Read(ctx)
 			if err != nil {
@@ -98,7 +98,7 @@ func ExampleHandler_Shutdown() {
 		}
 	}
 
-	accept := func(_ context.Context, h ocppjws.Handshake) (string, error) {
+	accept := func(_ context.Context, h ocppws.Handshake) (string, error) {
 		if slices.Contains(h.Subprotocols, version) {
 			return version, nil
 		}
@@ -107,7 +107,7 @@ func ExampleHandler_Shutdown() {
 	}
 
 	//nolint:exhaustruct_v5 // The defaults of ReadLimit and PingInterval.
-	handler := &ocppjws.Handler{Accept: accept, Serve: serve}
+	handler := &ocppws.Handler{Accept: accept, Serve: serve}
 
 	server := httptest.NewServer(handler)
 	defer server.Close()

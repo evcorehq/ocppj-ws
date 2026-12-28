@@ -1,4 +1,4 @@
-# ocppj-ws documentation
+# ocppws documentation
 
 This folder holds the documents that do not fit in godoc.
 
@@ -8,5 +8,5 @@ This folder holds the documents that do not fit in godoc.
 | [testing.md](testing.md) | The testing policy: the test levels, what a change owes, and the tests of this repository |
 
 The API reference is on
-[pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocppj-ws), written in
+[pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocppws), written in
 the package comments and examples.
