@@ -1,4 +1,4 @@
-// Package ocppjws is the WebSocket transport of OCPP-J on the CSMS side.
+// Package ocppws is the WebSocket transport of OCPP-J on the CSMS side.
 //
 // It serves the WebSocket connection of a Charging Station and moves OCPP-J
 // text between the station and its caller. It understands none of that
@@ -39,4 +39,4 @@
 // connections of one station belong to ocppcore. Whether a station may
 // connect is the caller's decision. The package imports one WebSocket
 // library, github.com/coder/websocket, and the standard library.
-package ocppjws
+package ocppws

@@ -80,7 +80,7 @@ linters:
           # names it with its reason.
           allow:
             - $gostd
-            - github.com/evcorehq/ocppj-ws
+            - github.com/evcorehq/ocppws
             - github.com/coder/websocket
   exclusions:
     # Generated code (sqlc, buf, protoc) is not linted.

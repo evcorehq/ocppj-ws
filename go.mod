@@ -1,4 +1,4 @@
-module github.com/evcorehq/ocppj-ws
+module github.com/evcorehq/ocppws
 
 go 1.26
 

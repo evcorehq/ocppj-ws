@@ -1,4 +1,4 @@
-package ocppjws
+package ocppws
 
 import (
 	"context"
@@ -138,7 +138,7 @@ type RefusalError struct {
 
 // Error returns the HTTP status text of the refusal.
 func (r *RefusalError) Error() string {
-	return "ocppjws: connection refused: " + http.StatusText(r.statusCode())
+	return "ocppws: connection refused: " + http.StatusText(r.statusCode())
 }
 
 func (r *RefusalError) statusCode() int {
@@ -293,7 +293,7 @@ func (h *Handler) Shutdown(ctx context.Context, code int, reason string) error {
 	case <-served:
 		return nil
 	case <-ctx.Done():
-		return fmt.Errorf("ocppjws: shutdown: %w", ctx.Err())
+		return fmt.Errorf("ocppws: shutdown: %w", ctx.Err())
 	}
 }
 

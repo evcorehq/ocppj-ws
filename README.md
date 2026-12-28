@@ -1,11 +1,11 @@
-# ocppj-ws
+# ocppws
 
-[![CI](https://github.com/evcorehq/ocppj-ws/actions/workflows/ci.yml/badge.svg)](https://github.com/evcorehq/ocppj-ws/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/evcorehq/ocppj-ws.svg)](https://pkg.go.dev/github.com/evcorehq/ocppj-ws)
-[![Go version](https://img.shields.io/github/go-mod/go-version/evcorehq/ocppj-ws?logo=go)](#requirements)
+[![CI](https://github.com/evcorehq/ocppws/actions/workflows/ci.yml/badge.svg)](https://github.com/evcorehq/ocppws/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/evcorehq/ocppws.svg)](https://pkg.go.dev/github.com/evcorehq/ocppws)
+[![Go version](https://img.shields.io/github/go-mod/go-version/evcorehq/ocppws?logo=go)](#requirements)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-`ocppj-ws` is the WebSocket transport of OCPP-J on the CSMS side.
+`ocppws` is the WebSocket transport of OCPP-J on the CSMS side.
 
 > **Status:** in development, before v1.0.0. The API can change in any
 > version, so pin the one that you use.
@@ -13,11 +13,11 @@
 
 ## Overview
 
-`ocppj-ws` is only the transport layer. It serves the WebSocket of a
+`ocppws` is only the transport layer. It serves the WebSocket of a
 Charging Station and moves OCPP-J text between the station and its caller.
 It understands none of that text: it parses no message, tracks no CALL and
-holds no session. The Go package is `ocppjws`, because a Go package name
-cannot hold a hyphen.
+holds no session. Before v0.3.0 its name was `ocppj-ws`, with the Go package
+`ocppjws`.
 
 It is an `http.Handler`, so its caller owns the listener and the TLS
 configuration. It imports one WebSocket library and the standard library,
@@ -26,7 +26,7 @@ logger.
 
 ### What it does and never does
 
-| `ocppj-ws` does this | Spec source |
+| `ocppws` does this | Spec source |
 | --- | --- |
 | Serves the WebSocket on the CSMS side, as an HTTP handler | OCPP-J 1.6 section 3; OCPP-J 2.x section 3 |
 | Reads the Charging Station identity from the last segment of the URL path | OCPP-J 1.6 section 3.1.1; OCPP-J 2.x section 3.1.1 |
@@ -35,7 +35,7 @@ logger.
 | Moves text frames in both directions, unread | OCPP-J 1.6 section 4; OCPP-J 2.x section 4 |
 | Keeps the connection healthy: ping and pong, compression (RFC 7692), a message size limit, a clean close | RFC 6455; compression: OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section 3.3, OCPP-J 2.1 section 3.4; ping: OCPP-J 1.6, 2.0.1 and 2.1 section 5.3 |
 
-| `ocppj-ws` never does this | It lives here |
+| `ocppws` never does this | It lives here |
 | --- | --- |
 | Parse or validate an OCPP-J message | `ocpp16j`, `ocpp201j`, `ocpp21j` |
 | Validate the Charging Station identity (OCPP-J 2.0.1 and 2.1 section 3.1.1: identifierString, at most 48 characters, no ":") | `ocpp201j`, `ocpp21j` |
@@ -46,7 +46,7 @@ logger.
 | Pick the version engine for a connection | `evcorehq/ocpp` |
 | Speak the gateway contract or gRPC | `ocppapi`, used by `ocpp-gateway` and `evcorehq/ocpp` |
 
-`ocppj-ws` is one piece of the evcore OCPP engine. Every piece can be used
+`ocppws` is one piece of the evcore OCPP engine. Every piece can be used
 alone, by any project.
 
 ## Requirements
@@ -56,7 +56,7 @@ alone, by any project.
 ## Install
 
 ```sh
-go get github.com/evcorehq/ocppj-ws
+go get github.com/evcorehq/ocppws
 ```
 
 ## Usage
@@ -66,16 +66,16 @@ each opening handshake and picks the subprotocol or refuses. `Serve` gets
 each accepted connection and moves its text messages.
 
 ```go
-handler := &ocppjws.Handler{
-    Accept: func(_ context.Context, h ocppjws.Handshake) (string, error) {
+handler := &ocppws.Handler{
+    Accept: func(_ context.Context, h ocppws.Handshake) (string, error) {
         if !known[h.Identity] {
-            return "", &ocppjws.RefusalError{StatusCode: http.StatusNotFound}
+            return "", &ocppws.RefusalError{StatusCode: http.StatusNotFound}
         }
         // The station's order of preference wins. "" means no agreed
         // subprotocol: the handler completes the handshake and closes.
-        return ocppjws.Negotiate(h.Subprotocols, []string{"ocpp1.6"}), nil
+        return ocppws.Negotiate(h.Subprotocols, []string{"ocpp1.6"}), nil
     },
-    Serve: func(ctx context.Context, conn *ocppjws.Conn) {
+    Serve: func(ctx context.Context, conn *ocppws.Conn) {
         for {
             message, err := conn.Read(ctx)
             if err != nil {
@@ -113,11 +113,11 @@ modules:
 
 | Module | Why |
 | --- | --- |
-| [`github.com/coder/websocket`](https://github.com/coder/websocket) | The WebSocket protocol (RFC 6455) and compression (RFC 7692). The plan lists it as the one outside module of ocppj-ws |
+| [`github.com/coder/websocket`](https://github.com/coder/websocket) | The WebSocket protocol (RFC 6455) and compression (RFC 7692). The plan lists it as the one outside module of ocppws |
 
 ## Documentation
 
-- [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocppj-ws): the API
+- [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocppws): the API
   reference and the runnable examples.
 - [docs/](docs/README.md): design notes and architecture decision records.
 - [docs/testing.md](docs/testing.md): the testing policy: the test

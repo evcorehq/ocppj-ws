@@ -1,4 +1,4 @@
-package ocppjws
+package ocppws
 
 import (
 	"context"
@@ -28,13 +28,13 @@ const (
 // 2.0.1 and 2.1 section 4.1.2), so it travels in a text message. Read
 // closes the connection with status 1003 Unsupported Data (RFC 6455
 // section 7.4.1).
-var ErrBinaryMessage = errors.New("ocppjws: binary message")
+var ErrBinaryMessage = errors.New("ocppws: binary message")
 
 // ErrMessageTooBig is returned by [Conn.Read] when the station sends a
 // message larger than the ReadLimit of the [Handler]. Read closes the
 // connection with status 1009 Message Too Big (RFC 6455 section 7.4.1), and
 // the error also wraps a [*CloseError] with that code and no reason.
-var ErrMessageTooBig = errors.New("ocppjws: message too big")
+var ErrMessageTooBig = errors.New("ocppws: message too big")
 
 // CloseError is the error that [Conn.Read] wraps when the connection is
 // closed. Code and Reason come from the close frame (RFC 6455 section 7.1.5
@@ -51,7 +51,7 @@ type CloseError struct {
 
 // Error returns the close code and reason.
 func (e *CloseError) Error() string {
-	return fmt.Sprintf("ocppjws: connection closed: %d %q", e.Code, e.Reason)
+	return fmt.Sprintf("ocppws: connection closed: %d %q", e.Code, e.Reason)
 }
 
 // Conn is an accepted WebSocket connection of one Charging Station. It
@@ -86,12 +86,12 @@ func (c *Conn) Subprotocol() string {
 func (c *Conn) Read(ctx context.Context) ([]byte, error) {
 	messageType, message, err := c.socket.Read(ctx)
 	if errors.Is(err, websocket.ErrMessageTooBig) {
-		return nil, fmt.Errorf("ocppjws: read: %w: %w", ErrMessageTooBig,
+		return nil, fmt.Errorf("ocppws: read: %w: %w", ErrMessageTooBig,
 			&CloseError{Reason: "", Code: statusMessageTooBig})
 	}
 
 	if err != nil {
-		return nil, fmt.Errorf("ocppjws: read: %w: %w", closeError(err), err)
+		return nil, fmt.Errorf("ocppws: read: %w: %w", closeError(err), err)
 	}
 
 	if messageType != websocket.MessageText {
@@ -108,7 +108,7 @@ func (c *Conn) Read(ctx context.Context) ([]byte, error) {
 func (c *Conn) Write(ctx context.Context, message []byte) error {
 	err := c.socket.Write(ctx, websocket.MessageText, message)
 	if err != nil {
-		return fmt.Errorf("ocppjws: write: %w", err)
+		return fmt.Errorf("ocppws: write: %w", err)
 	}
 
 	return nil
@@ -123,7 +123,7 @@ func (c *Conn) Write(ctx context.Context, message []byte) error {
 func (c *Conn) Close(code int, reason string) error {
 	err := c.socket.Close(websocket.StatusCode(code), reason)
 	if err != nil {
-		return fmt.Errorf("ocppjws: close: %w", err)
+		return fmt.Errorf("ocppws: close: %w", err)
 	}
 
 	return nil

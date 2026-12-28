@@ -1,6 +1,6 @@
 //go:build !unit && !integration
 
-package ocppjws_test
+package ocppws_test
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	ocppjws "github.com/evcorehq/ocppj-ws"
+	"github.com/evcorehq/ocppws"
 )
 
 const (
@@ -52,7 +52,7 @@ func expectGoingAway(t *testing.T, conn *websocket.Conn) {
 
 // readUntilClosed is a ServeFunc body: it reads until the connection
 // closes and returns the error.
-func readUntilClosed(ctx context.Context, conn *ocppjws.Conn) error {
+func readUntilClosed(ctx context.Context, conn *ocppws.Conn) error {
 	for {
 		_, err := conn.Read(ctx)
 		if err != nil {
@@ -83,7 +83,7 @@ func dialStations(
 	return conns
 }
 
-func shutdown(t *testing.T, handler *ocppjws.Handler) error {
+func shutdown(t *testing.T, handler *ocppws.Handler) error {
 	t.Helper()
 
 	ctx, cancel := context.WithTimeout(t.Context(), testTimeout)
@@ -102,7 +102,7 @@ func TestHandlerShutdownClosesWithGoingAway(t *testing.T) {
 
 	started := make(chan struct{}, stations)
 	readErrs := make(chan error, stations)
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		started <- struct{}{}
 
 		readErrs <- readUntilClosed(ctx, conn)
@@ -144,7 +144,7 @@ func checkGoingAwayErrors(t *testing.T, readErrs <-chan error) {
 	}
 
 	for err := range readErrs {
-		closeErr, ok := errors.AsType[*ocppjws.CloseError](err)
+		closeErr, ok := errors.AsType[*ocppws.CloseError](err)
 		if !ok || closeErr.Code != int(websocket.StatusGoingAway) {
 			t.Errorf("Read error = %v, want a CloseError with code 1001", err)
 		}
@@ -180,7 +180,7 @@ func TestHandlerShutdownWaitsForServe(t *testing.T) {
 
 	started := make(chan struct{})
 	release := make(chan struct{})
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		close(started)
 
 		_ = readUntilClosed(ctx, conn)

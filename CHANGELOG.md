@@ -8,6 +8,14 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### BREAKING CHANGES
+
+- The module `github.com/evcorehq/ocppj-ws` is now
+  `github.com/evcorehq/ocppws`, and the package `ocppjws` is now `ocppws`. The
+  import needs no alias any more. Change the import path and the qualifier in
+  your code; the API is the same. The versions up to v0.2.0 keep the old path.
+- The text of each error starts with `ocppws:` and no longer with `ocppjws:`.
+
 ### Build System
 
 - Dependabot looks for new versions on the first day of every other month, at

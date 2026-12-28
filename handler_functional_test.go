@@ -1,6 +1,6 @@
 //go:build !unit && !integration
 
-package ocppjws_test
+package ocppws_test
 
 import (
 	"context"
@@ -23,7 +23,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	ocppjws "github.com/evcorehq/ocppj-ws"
+	"github.com/evcorehq/ocppws"
 )
 
 const (
@@ -61,7 +61,7 @@ const (
 
 var errBroken = errors.New("broken store")
 
-func acceptFirst(_ context.Context, h ocppjws.Handshake) (string, error) {
+func acceptFirst(_ context.Context, h ocppws.Handshake) (string, error) {
 	for _, subprotocol := range h.Subprotocols {
 		return subprotocol, nil
 	}
@@ -69,7 +69,7 @@ func acceptFirst(_ context.Context, h ocppjws.Handshake) (string, error) {
 	return "", nil
 }
 
-func echo(ctx context.Context, conn *ocppjws.Conn) {
+func echo(ctx context.Context, conn *ocppws.Conn) {
 	for {
 		message, err := conn.Read(ctx)
 		if err != nil {
@@ -84,10 +84,10 @@ func echo(ctx context.Context, conn *ocppjws.Conn) {
 }
 
 func newHandler(
-	accept ocppjws.AcceptFunc,
-	serve ocppjws.ServeFunc,
-) *ocppjws.Handler {
-	return &ocppjws.Handler{
+	accept ocppws.AcceptFunc,
+	serve ocppws.ServeFunc,
+) *ocppws.Handler {
+	return &ocppws.Handler{
 		Accept:       accept,
 		Serve:        serve,
 		ReadLimit:    defaultLimit,
@@ -95,8 +95,8 @@ func newHandler(
 	}
 }
 
-func refuseWith(err error) ocppjws.AcceptFunc {
-	return func(context.Context, ocppjws.Handshake) (string, error) {
+func refuseWith(err error) ocppws.AcceptFunc {
+	return func(context.Context, ocppws.Handshake) (string, error) {
 		return "", err
 	}
 }
@@ -227,7 +227,7 @@ func TestHandlerBrokenHandshake(t *testing.T) {
 
 // refusedCase is a request that the Handler answers before the upgrade.
 type refusedCase struct {
-	handler *ocppjws.Handler
+	handler *ocppws.Handler
 	name    string
 	path    string
 	want    int
@@ -246,7 +246,7 @@ func TestHandlerStatusBeforeUpgrade(t *testing.T) {
 }
 
 func refusedCases() []refusedCase {
-	pickOther := func(context.Context, ocppjws.Handshake) (string, error) {
+	pickOther := func(context.Context, ocppws.Handshake) (string, error) {
 		return ocpp201, nil
 	}
 
@@ -277,7 +277,7 @@ func refusedCases() []refusedCase {
 		},
 		{
 			name: "refusal",
-			handler: newHandler(refuseWith(&ocppjws.RefusalError{
+			handler: newHandler(refuseWith(&ocppws.RefusalError{
 				StatusCode: http.StatusUnauthorized,
 			}), echo),
 			path: stationPath,
@@ -285,7 +285,7 @@ func refusedCases() []refusedCase {
 		},
 		{
 			name: "refusal with a status outside 4xx and 5xx",
-			handler: newHandler(refuseWith(&ocppjws.RefusalError{
+			handler: newHandler(refuseWith(&ocppws.RefusalError{
 				StatusCode: http.StatusOK,
 			}), echo),
 			path: stationPath,
@@ -308,7 +308,7 @@ func refusedCases() []refusedCase {
 
 func checkRefused(
 	t *testing.T,
-	handler *ocppjws.Handler,
+	handler *ocppws.Handler,
 	path string,
 	want int,
 ) {
@@ -330,8 +330,8 @@ func checkRefused(
 func TestHandlerHandshakeFacts(t *testing.T) {
 	t.Parallel()
 
-	got := make(chan ocppjws.Handshake, oneHandshake)
-	record := func(ctx context.Context, h ocppjws.Handshake) (string, error) {
+	got := make(chan ocppws.Handshake, oneHandshake)
+	record := func(ctx context.Context, h ocppws.Handshake) (string, error) {
 		got <- h
 
 		return acceptFirst(ctx, h)
@@ -370,7 +370,7 @@ func TestHandlerHandshakeFacts(t *testing.T) {
 	}
 }
 
-func checkPlainHandshake(t *testing.T, handshake ocppjws.Handshake) {
+func checkPlainHandshake(t *testing.T, handshake ocppws.Handshake) {
 	t.Helper()
 
 	if handshake.Identity != "RDAM 123" {
@@ -394,8 +394,8 @@ func checkPlainHandshake(t *testing.T, handshake ocppjws.Handshake) {
 func TestHandlerTLSFacts(t *testing.T) {
 	t.Parallel()
 
-	got := make(chan ocppjws.Handshake, oneHandshake)
-	record := func(ctx context.Context, h ocppjws.Handshake) (string, error) {
+	got := make(chan ocppws.Handshake, oneHandshake)
+	record := func(ctx context.Context, h ocppws.Handshake) (string, error) {
 		got <- h
 
 		return acceptFirst(ctx, h)
@@ -447,10 +447,10 @@ func TestHandlerClosesWithoutAgreedSubprotocol(t *testing.T) {
 	t.Parallel()
 
 	served := make(chan struct{}, oneHandshake)
-	agreeToNone := func(context.Context, ocppjws.Handshake) (string, error) {
+	agreeToNone := func(context.Context, ocppws.Handshake) (string, error) {
 		return "", nil
 	}
-	serve := func(context.Context, *ocppjws.Conn) { served <- struct{}{} }
+	serve := func(context.Context, *ocppws.Conn) { served <- struct{}{} }
 
 	server := httptest.NewServer(newHandler(agreeToNone, serve))
 	defer server.Close()
@@ -483,7 +483,7 @@ func TestConnMovesTextBothWays(t *testing.T) {
 	t.Parallel()
 
 	got := make(chan facts, oneHandshake)
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		got <- facts{identity: conn.Identity(), subprotocol: conn.Subprotocol()}
 
 		echo(ctx, conn)
@@ -523,7 +523,7 @@ func TestConnRefusesBinaryMessage(t *testing.T) {
 	t.Parallel()
 
 	readErr := make(chan error, oneHandshake)
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		_, err := conn.Read(ctx)
 		readErr <- err
 	}
@@ -550,7 +550,7 @@ func TestConnRefusesBinaryMessage(t *testing.T) {
 	}
 
 	err = <-readErr
-	if !errors.Is(err, ocppjws.ErrBinaryMessage) {
+	if !errors.Is(err, ocppws.ErrBinaryMessage) {
 		t.Errorf("Read error = %v, want ErrBinaryMessage", err)
 	}
 }
@@ -560,7 +560,7 @@ func TestConnWriteAfterClose(t *testing.T) {
 
 	writeErr := make(chan error, oneHandshake)
 	closeErr := make(chan error, oneHandshake)
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		_ = conn.Close(int(websocket.StatusPolicyViolation), reasonRefused)
 
 		err := conn.Write(ctx, []byte("[]"))
@@ -602,7 +602,7 @@ func TestConnConcurrentWrites(t *testing.T) {
 	t.Parallel()
 
 	writeErrs := make(chan error, writers)
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		writeAtOnce(ctx, conn, writeErrs)
 
 		_, _ = conn.Read(ctx)
@@ -636,7 +636,7 @@ func TestConnConcurrentWrites(t *testing.T) {
 
 // writeAtOnce writes writerMessages on conn, each from its own goroutine,
 // all at once, and sends each Write error to errs, then closes it.
-func writeAtOnce(ctx context.Context, conn *ocppjws.Conn, errs chan<- error) {
+func writeAtOnce(ctx context.Context, conn *ocppws.Conn, errs chan<- error) {
 	var group sync.WaitGroup
 
 	for _, message := range writerMessages() {
@@ -679,7 +679,7 @@ func TestHandlerReadLimit(t *testing.T) {
 	t.Parallel()
 
 	readErr := make(chan error, oneHandshake)
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		_, err := conn.Read(ctx)
 		readErr <- err
 	}
@@ -711,11 +711,11 @@ func TestHandlerReadLimit(t *testing.T) {
 
 	// RFC 6455 section 7.4.1: 1009 Message Too Big.
 	err = <-readErr
-	if !errors.Is(err, ocppjws.ErrMessageTooBig) {
+	if !errors.Is(err, ocppws.ErrMessageTooBig) {
 		t.Errorf("Read error = %v, want ErrMessageTooBig", err)
 	}
 
-	closed, ok := errors.AsType[*ocppjws.CloseError](err)
+	closed, ok := errors.AsType[*ocppws.CloseError](err)
 	if !ok || closed.Code != int(websocket.StatusMessageTooBig) {
 		t.Errorf("Read error = %v, want a CloseError with code 1009", err)
 	}
@@ -763,7 +763,7 @@ func TestHandlerDefaultReadLimit(t *testing.T) {
 func TestHandlerClosesWhenServeReturns(t *testing.T) {
 	t.Parallel()
 
-	serve := func(context.Context, *ocppjws.Conn) {}
+	serve := func(context.Context, *ocppws.Conn) {}
 
 	// The first ping is due long after Serve returns, so the pinger stops
 	// on the end of the connection.
@@ -820,7 +820,7 @@ func TestHandlerPingDropsSilentStation(t *testing.T) {
 	t.Parallel()
 
 	served := make(chan struct{})
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		defer close(served)
 
 		echo(ctx, conn)
@@ -852,13 +852,13 @@ func TestRefusalError(t *testing.T) {
 		want   string
 		status int
 	}{
-		{"ocppjws: connection refused: Not Found", http.StatusNotFound},
-		{"ocppjws: connection refused: Internal Server Error", defaultLimit},
-		{"ocppjws: connection refused: Internal Server Error", outsideHTTP},
+		{"ocppws: connection refused: Not Found", http.StatusNotFound},
+		{"ocppws: connection refused: Internal Server Error", defaultLimit},
+		{"ocppws: connection refused: Internal Server Error", outsideHTTP},
 	}
 
 	for _, test := range tests {
-		refusal := &ocppjws.RefusalError{StatusCode: test.status}
+		refusal := &ocppws.RefusalError{StatusCode: test.status}
 		if got := refusal.Error(); got != test.want {
 			t.Errorf("RefusalError{%d}.Error() = %q, want %q",
 				test.status, got, test.want)
@@ -902,7 +902,7 @@ func TestConnReadReportsStationClose(t *testing.T) {
 	t.Parallel()
 
 	readErr := make(chan error, oneHandshake)
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		_, err := conn.Read(ctx)
 		readErr <- err
 	}
@@ -927,7 +927,7 @@ func TestConnReadReportsDrop(t *testing.T) {
 	t.Parallel()
 
 	readErr := make(chan error, oneHandshake)
-	serve := func(ctx context.Context, conn *ocppjws.Conn) {
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		_, err := conn.Read(ctx)
 		readErr <- err
 	}
@@ -943,13 +943,13 @@ func TestConnReadReportsDrop(t *testing.T) {
 	// No close frame: the TCP connection just ends.
 	_ = conn.CloseNow()
 
-	checkCloseError(t, <-readErr, ocppjws.StatusAbnormalClosure, "")
+	checkCloseError(t, <-readErr, ocppws.StatusAbnormalClosure, "")
 }
 
 func checkCloseError(t *testing.T, err error, code int, reason string) {
 	t.Helper()
 
-	closeErr, ok := errors.AsType[*ocppjws.CloseError](err)
+	closeErr, ok := errors.AsType[*ocppws.CloseError](err)
 	if !ok {
 		t.Fatalf("Read error = %v, want a *CloseError", err)
 	}
@@ -959,7 +959,7 @@ func checkCloseError(t *testing.T, err error, code int, reason string) {
 			closeErr.Code, closeErr.Reason, code, reason)
 	}
 
-	want := fmt.Sprintf("ocppjws: connection closed: %d %q", code, reason)
+	want := fmt.Sprintf("ocppws: connection closed: %d %q", code, reason)
 	if closeErr.Error() != want {
 		t.Errorf("Error() = %q, want %q", closeErr.Error(), want)
 	}
@@ -968,7 +968,7 @@ func checkCloseError(t *testing.T, err error, code int, reason string) {
 func TestHandlerUnauthorizedAsksForBasic(t *testing.T) {
 	t.Parallel()
 
-	refuse := refuseWith(&ocppjws.RefusalError{
+	refuse := refuseWith(&ocppws.RefusalError{
 		StatusCode: http.StatusUnauthorized,
 	})
 
