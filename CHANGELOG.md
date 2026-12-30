@@ -20,6 +20,8 @@ with the section names of Conventional Changelog. The project follows
 
 - `Conn.Write` states that it blocks while the station does not read, unless its
   context has a deadline.
+- The documentation says that `Conn.Read` checks that a text message is UTF-8
+  (RFC 6455, section 8.1).
 
 ### Build System
 

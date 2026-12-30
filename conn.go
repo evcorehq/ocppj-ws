@@ -60,7 +60,8 @@ func (e *CloseError) Error() string {
 }
 
 // Conn is an accepted WebSocket connection of one Charging Station. It
-// moves text messages in both directions and does not read them.
+// moves text messages in both directions. It checks that their text is UTF-8,
+// and nothing else.
 //
 // One goroutine may call Read while others call Write and Close.
 type Conn struct {

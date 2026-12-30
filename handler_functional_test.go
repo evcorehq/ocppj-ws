@@ -226,16 +226,53 @@ func TestHandlerBrokenHandshake(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			header := http.Header{}
-			header.Set("Connection", headerUpgrade)
-			header.Set(headerUpgrade, headerWebSocket)
-			header.Set("Sec-WebSocket-Version", "13")
-			header.Set("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
-			header.Set("Sec-WebSocket-Protocol", ocpp16)
+			header := handshakeHeader()
 			header.Set(test.header, test.value)
 
 			checkNotAsked(t, header, test.status)
 		})
+	}
+}
+
+// handshakeHeader returns the header of a good handshake.
+func handshakeHeader() http.Header {
+	header := http.Header{}
+	header.Set("Connection", headerUpgrade)
+	header.Set(headerUpgrade, headerWebSocket)
+	header.Set("Sec-WebSocket-Version", "13")
+	header.Set("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+	header.Set("Sec-WebSocket-Protocol", ocpp16)
+
+	return header
+}
+
+// A WebSocket handshake is a GET (RFC 6455 section 4.1).
+func TestHandlerWrongMethod(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(newHandler(acceptFirst, echo))
+	defer server.Close()
+
+	request, err := http.NewRequestWithContext(
+		t.Context(), http.MethodPost, server.URL+stationPath, http.NoBody,
+	)
+	if err != nil {
+		t.Fatalf("NewRequest: %v", err)
+	}
+
+	request.Header = handshakeHeader()
+
+	response, err := server.Client().Do(request)
+	if err != nil {
+		t.Fatalf("Do: %v", err)
+	}
+
+	_ = response.Body.Close()
+
+	if response.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf(
+			formatStatus, response.StatusCode, http.StatusMethodNotAllowed,
+		)
 	}
 }
 
