@@ -8,6 +8,19 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- A request with a wrong key, version, `Origin` or method gets its answer before
+  `Accept` runs (RFC 6455 section 4.2). Before, `Accept` could end the open
+  connection of the station for a request that then failed.
+- `Conn.Read` closes the connection with 1007 when a text message is not UTF-8
+  (RFC 6455 section 8.1; OCPP-J section 4.1.2). Before, it returned the message.
+
+### Documentation
+
+- `Conn.Write` states that it blocks while the station does not read, unless its
+  context has a deadline.
+
 ### Build System
 
 - `scripts/release.sh` stops when the Full tests workflow did not pass for the

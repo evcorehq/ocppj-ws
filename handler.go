@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -160,11 +161,13 @@ func (r *RefusalError) statusCode() int {
 //     upgrade;
 //  2. answers 404 Not Found when the URL path holds no Charging Station
 //     identity, or one that is not valid UTF-8 once percent-decoded;
-//  3. calls Accept with the [Handshake];
-//  4. completes the upgrade with the subprotocol Accept picked, with
+//  3. answers 400 Bad Request, 403 Forbidden or 405 Method Not Allowed when
+//     the rest of the opening handshake is wrong (RFC 6455 section 4.2);
+//  4. calls Accept with the [Handshake];
+//  5. completes the upgrade with the subprotocol Accept picked, with
 //     compression (RFC 7692; OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section
 //     3.3, OCPP-J 2.1 section 3.4) when the station offers it;
-//  5. calls Serve with the [Conn], and closes the connection when Serve
+//  6. calls Serve with the [Conn], and closes the connection when Serve
 //     returns.
 //
 // Accept and Serve are required. A Handler without them answers every
@@ -232,23 +235,11 @@ func (h *Handler) ServeHTTP(
 		return
 	}
 
-	handshake := newHandshake(request, identity)
-
-	subprotocol, err := h.Accept(request.Context(), handshake)
-	if err != nil {
-		refuse(writer, refusalStatus(err))
-
-		return
+	// Accept can end the open connection of the station, so only a request
+	// that can become a connection reaches it.
+	if checkHandshake(writer, request) {
+		h.decide(writer, request, identity)
 	}
-
-	if subprotocol != "" &&
-		!slices.Contains(handshake.Subprotocols, subprotocol) {
-		httpError(writer, http.StatusInternalServerError)
-
-		return
-	}
-
-	h.upgrade(writer, request, identity, subprotocol)
 }
 
 // Shutdown drains the Handler, for example before a gateway node stops.
@@ -295,6 +286,31 @@ func (h *Handler) Shutdown(ctx context.Context, code int, reason string) error {
 	case <-ctx.Done():
 		return fmt.Errorf("ocppws: shutdown: %w", ctx.Err())
 	}
+}
+
+// decide asks Accept, then completes or refuses the handshake.
+func (h *Handler) decide(
+	writer http.ResponseWriter,
+	request *http.Request,
+	identity string,
+) {
+	handshake := newHandshake(request, identity)
+
+	subprotocol, err := h.Accept(request.Context(), handshake)
+	if err != nil {
+		refuse(writer, refusalStatus(err))
+
+		return
+	}
+
+	if subprotocol != "" &&
+		!slices.Contains(handshake.Subprotocols, subprotocol) {
+		httpError(writer, http.StatusInternalServerError)
+
+		return
+	}
+
+	h.upgrade(writer, request, identity, subprotocol)
 }
 
 func (h *Handler) upgrade(
@@ -451,6 +467,38 @@ func ping(
 			}
 		}
 	}
+}
+
+// handshakeProbe is an [http.ResponseWriter] that cannot be hijacked. It keeps
+// the answer of websocket.Accept.
+type handshakeProbe struct {
+	header http.Header
+	status int
+}
+
+func (p *handshakeProbe) Header() http.Header { return p.header }
+
+func (p *handshakeProbe) WriteHeader(status int) { p.status = status }
+
+func (*handshakeProbe) Write(body []byte) (int, error) {
+	return len(body), nil
+}
+
+// checkHandshake reports whether websocket.Accept takes the opening handshake
+// in request. If not, it answers the request. It runs websocket.Accept without
+// a connection: after its checks that gives 501 Not Implemented.
+func checkHandshake(writer http.ResponseWriter, request *http.Request) bool {
+	probe := &handshakeProbe{header: http.Header{}, status: http.StatusOK}
+
+	_, _ = websocket.Accept(probe, request, nil)
+	if probe.status == http.StatusNotImplemented {
+		return true
+	}
+
+	maps.Copy(writer.Header(), probe.header)
+	httpError(writer, probe.status)
+
+	return false
 }
 
 func isUpgrade(request *http.Request) bool {
