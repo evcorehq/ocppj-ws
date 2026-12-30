@@ -22,6 +22,8 @@ with the section names of Conventional Changelog. The project follows
   context has a deadline.
 - `CONTRIBUTING.md` says when the module path needs the major version, such as
   `/v2`.
+- The documentation says that `Conn.Read` checks that a text message is UTF-8
+  (RFC 6455, section 8.1).
 
 ### Build System
 
