@@ -14,6 +14,8 @@ with the section names of Conventional Changelog. The project follows
   on `main` when a pull request passed with the same files.
 - `govulncheck` runs in the Test job of a pull request. The Security workflow
   runs every Sunday only.
+- By default, `make test-fuzz` runs each target for a number of inputs, not for
+  a time. With a time, Go can fail when no input failed.
 
 ## [v0.3.1] - 2026-12-30
 
