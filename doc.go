@@ -17,7 +17,8 @@
 //     or refuses the connection and picks the subprotocol (OCPP-J 1.6 and
 //     2.0.1 section 3.2; OCPP-J 2.1 section 3.3). [Negotiate] picks it in
 //     the station's order of preference.
-//   - It moves text frames in both directions, unread.
+//   - It moves text frames in both directions. It checks that the text is
+//     UTF-8 (RFC 6455 section 8.1), and nothing else.
 //   - It keeps the connection healthy: ping and pong (OCPP-J section 5.3),
 //     compression (RFC 7692; OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section
 //     3.3, OCPP-J 2.1 section 3.4), a message size limit and a clean close.
