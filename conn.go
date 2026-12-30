@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/coder/websocket"
 )
@@ -21,6 +22,10 @@ const (
 	// statusMessageTooBig is the close code that the Handler sends when a
 	// message is larger than its ReadLimit (RFC 6455 section 7.4.1).
 	statusMessageTooBig = 1009
+
+	// closeReasonNotUTF8 is the close reason when the station sends text
+	// that is not UTF-8.
+	closeReasonNotUTF8 = "text is not UTF-8"
 )
 
 // ErrBinaryMessage is returned by [Conn.Read] when the station sends a
@@ -83,6 +88,11 @@ func (c *Conn) Subprotocol() string {
 // close code and reason. Get them with errors.AsType[*CloseError]. When the
 // station sent a message larger than the ReadLimit, the error also wraps
 // [ErrMessageTooBig].
+//
+// A text message that is not UTF-8 fails the connection (RFC 6455 section
+// 8.1; OCPP-J 1.6, 2.0.1 and 2.1 section 4.1.2): Read closes it with status
+// 1007 Invalid Frame Payload Data, and the error wraps a [*CloseError] with
+// that code.
 func (c *Conn) Read(ctx context.Context) ([]byte, error) {
 	messageType, message, err := c.socket.Read(ctx)
 	if errors.Is(err, websocket.ErrMessageTooBig) {
@@ -100,11 +110,24 @@ func (c *Conn) Read(ctx context.Context) ([]byte, error) {
 		return nil, ErrBinaryMessage
 	}
 
+	if !utf8.Valid(message) {
+		const status = websocket.StatusInvalidFramePayloadData
+
+		_ = c.socket.Close(status, closeReasonNotUTF8)
+
+		return nil, fmt.Errorf("ocppws: read: %w",
+			&CloseError{Reason: closeReasonNotUTF8, Code: int(status)})
+	}
+
 	return message, nil
 }
 
 // Write sends message to the station as one text message. It does not
 // check the content.
+//
+// Write blocks while the station does not read and the buffers of the network
+// are full. Give ctx a deadline: when it ends, Write closes the connection and
+// returns an error.
 func (c *Conn) Write(ctx context.Context, message []byte) error {
 	err := c.socket.Write(ctx, websocket.MessageText, message)
 	if err != nil {

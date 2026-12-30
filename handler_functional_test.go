@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -205,23 +206,63 @@ func TestHandlerRefusesPlainHTTP(t *testing.T) {
 	}
 }
 
+// A request that breaks RFC 6455 section 4.2 never reaches Accept: Accept can
+// end the open connection of the station.
 func TestHandlerBrokenHandshake(t *testing.T) {
 	t.Parallel()
 
-	server := httptest.NewServer(newHandler(acceptFirst, echo))
-	defer server.Close()
+	for name, test := range map[string]struct {
+		header, value string
+		status        int
+	}{
+		"no key": {"Sec-WebSocket-Key", "", http.StatusBadRequest},
+		"wrong version": {
+			"Sec-WebSocket-Version", "8", http.StatusBadRequest,
+		},
+		"foreign Origin": {
+			"Origin", "https://other.example.com", http.StatusForbidden,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	// An upgrade request without Sec-WebSocket-Key and
-	// Sec-WebSocket-Version breaks RFC 6455 section 4.2.1.
-	header := http.Header{}
-	header.Set("Connection", headerUpgrade)
-	header.Set(headerUpgrade, headerWebSocket)
-	header.Set("Sec-WebSocket-Protocol", ocpp16)
+			header := http.Header{}
+			header.Set("Connection", headerUpgrade)
+			header.Set(headerUpgrade, headerWebSocket)
+			header.Set("Sec-WebSocket-Version", "13")
+			header.Set("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+			header.Set("Sec-WebSocket-Protocol", ocpp16)
+			header.Set(test.header, test.value)
+
+			checkNotAsked(t, header, test.status)
+		})
+	}
+}
+
+// checkNotAsked fails the test unless a request with header gets status and
+// does not reach Accept.
+func checkNotAsked(t *testing.T, header http.Header, status int) {
+	t.Helper()
+
+	var asked atomic.Bool
+
+	accept := func(context.Context, ocppws.Handshake) (string, error) {
+		asked.Store(true)
+
+		return ocpp16, nil
+	}
+
+	server := httptest.NewServer(newHandler(accept, echo))
+	defer server.Close()
 
 	response := get(t, server, header)
 
-	if response.status != http.StatusBadRequest {
-		t.Errorf(formatStatus, response.status, http.StatusBadRequest)
+	if response.status != status {
+		t.Errorf(formatStatus, response.status, status)
+	}
+
+	if asked.Load() {
+		t.Error("Accept was called")
 	}
 }
 
@@ -552,6 +593,44 @@ func TestConnRefusesBinaryMessage(t *testing.T) {
 	err = <-readErr
 	if !errors.Is(err, ocppws.ErrBinaryMessage) {
 		t.Errorf("Read error = %v, want ErrBinaryMessage", err)
+	}
+}
+
+// RFC 6455 section 8.1: text that is not UTF-8 fails the connection.
+func TestConnRefusesTextThatIsNotUTF8(t *testing.T) {
+	t.Parallel()
+
+	readErr := make(chan error, oneHandshake)
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
+		_, err := conn.Read(ctx)
+		readErr <- err
+	}
+
+	server := httptest.NewServer(newHandler(acceptFirst, serve))
+	defer server.Close()
+
+	conn, _, err := dial(t, server, stationPath, dialOptions(ocpp16))
+	if err != nil {
+		t.Fatalf(formatDial, err)
+	}
+
+	err = conn.Write(t.Context(), websocket.MessageText, []byte("\xff"))
+	if err != nil {
+		t.Fatalf(formatWrite, err)
+	}
+
+	_, _, err = conn.Read(t.Context())
+
+	const want = websocket.StatusInvalidFramePayloadData
+
+	status := websocket.CloseStatus(err)
+	if status != want {
+		t.Errorf(formatCloseStatus, status, want)
+	}
+
+	closed, ok := errors.AsType[*ocppws.CloseError](<-readErr)
+	if !ok || closed.Code != int(want) {
+		t.Errorf("Read error = %v, want a CloseError with 1007", closed)
 	}
 }
 
