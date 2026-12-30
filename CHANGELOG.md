@@ -41,7 +41,8 @@ with the section names of Conventional Changelog. The project follows
 - CI shows the last diagnostic of a tool also when its output has no line break
   at the end.
 - `scripts/release.sh` also stops for an untracked file, and removes the local
-  tag when no push address of origin has it, so the release can run again.
+  tag when every push address of origin refuses it, so the release can run
+  again.
 - `make api-diff`, the check for a breaking change in CI and the annotations of
   CI handle a base without a `go.mod`, a long list of commits and a file name
   with a comma.
