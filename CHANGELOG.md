@@ -8,6 +8,8 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.3.1] - 2026-12-30
+
 ### Bug Fixes
 
 - A request with a wrong key, version, `Origin` or method gets its answer before
