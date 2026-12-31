@@ -732,6 +732,8 @@ func TestConnConcurrentWrites(t *testing.T) {
 		t.Fatalf(formatDial, err)
 	}
 
+	conn.SetReadLimit(oneMiB)
+
 	got := readAll(t, conn, writers)
 
 	for err := range writeErrs {
@@ -763,14 +765,16 @@ func writeAtOnce(ctx context.Context, conn *ocppws.Conn, errs chan<- error) {
 	close(errs)
 }
 
-// writerMessages returns one message per writer: its number.
+// writerMessages returns one message per writer: its number. The last one is
+// long, so that it goes out in fragments.
 func writerMessages() []string {
 	messages := make([]string, writers)
 	for writer := range messages {
 		messages[writer] = strconv.Itoa(writer)
 	}
 
-	return messages
+	return append(messages[oneByte:],
+		strings.Repeat(letter, oneFrame+oneFrame))
 }
 
 // readAll reads count text messages as a station.
@@ -811,7 +815,7 @@ func TestHandlerReadLimit(t *testing.T) {
 		t.Fatalf(formatDial, err)
 	}
 
-	tooBig := []byte(strings.Repeat("x", smallLimit+oneByte))
+	tooBig := []byte(strings.Repeat(letter, smallLimit+oneByte))
 
 	err = conn.Write(t.Context(), websocket.MessageText, tooBig)
 	if err != nil {
@@ -851,7 +855,7 @@ func TestHandlerDefaultReadLimit(t *testing.T) {
 	conn.SetReadLimit(oneMiB + oneMiB)
 
 	// 1 MiB fits the default limit; one byte more does not.
-	fits := []byte(strings.Repeat("x", oneMiB))
+	fits := []byte(strings.Repeat(letter, oneMiB))
 
 	err = conn.Write(t.Context(), websocket.MessageText, fits)
 	if err != nil {

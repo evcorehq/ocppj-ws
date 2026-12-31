@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"unicode/utf8"
 
 	"github.com/coder/websocket"
@@ -26,6 +27,11 @@ const (
 	// closeReasonNotUTF8 is the close reason when the station sends text
 	// that is not UTF-8.
 	closeReasonNotUTF8 = "text is not UTF-8"
+
+	// maxFrame is the size in bytes of the longest message that goes out in
+	// one frame, and fragmentSize that of each fragment of a longer one.
+	maxFrame     = 64 << 10
+	fragmentSize = 16 << 10
 )
 
 // ErrBinaryMessage is returned by [Conn.Read] when the station sends a
@@ -126,11 +132,20 @@ func (c *Conn) Read(ctx context.Context) ([]byte, error) {
 // Write sends message to the station as one text message. It does not
 // check the content.
 //
+// A message above 64 KiB goes out in fragments, so that the answer to a ping of
+// a slow station does not wait for the whole message: "Control frames [...] MAY
+// be injected in the middle of a fragmented message" (RFC 6455 section 5.4).
+//
 // Write blocks while the station does not read and the buffers of the network
 // are full. Give ctx a deadline: when it ends, Write closes the connection and
 // returns an error.
 func (c *Conn) Write(ctx context.Context, message []byte) error {
-	err := c.socket.Write(ctx, websocket.MessageText, message)
+	write := c.writeFrame
+	if len(message) > maxFrame {
+		write = c.writeFragments
+	}
+
+	err := write(ctx, message)
 	if err != nil {
 		return fmt.Errorf("ocppws: write: %w", err)
 	}
@@ -151,6 +166,29 @@ func (c *Conn) Close(code int, reason string) error {
 	}
 
 	return nil
+}
+
+// writeFrame sends message in one frame.
+func (c *Conn) writeFrame(ctx context.Context, message []byte) error {
+	//nolint:wrapcheck // Write wraps it.
+	return c.socket.Write(ctx, websocket.MessageText, message)
+}
+
+// writeFragments sends message in frames of fragmentSize.
+func (c *Conn) writeFragments(ctx context.Context, message []byte) error {
+	writer, err := c.socket.Writer(ctx, websocket.MessageText)
+	if err != nil {
+		return err //nolint:wrapcheck // Write wraps it.
+	}
+
+	for fragment := range slices.Chunk(message, fragmentSize) {
+		_, err = writer.Write(fragment)
+		if err != nil {
+			return err //nolint:wrapcheck // Write wraps it.
+		}
+	}
+
+	return writer.Close() //nolint:wrapcheck // Write wraps it.
 }
 
 // closeError returns the close code and reason of err, or
