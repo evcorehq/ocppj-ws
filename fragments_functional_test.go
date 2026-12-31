@@ -6,13 +6,18 @@ import (
 	"bufio"
 	"context"
 	"encoding/binary"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/coder/websocket"
 	"github.com/evcorehq/ocppws"
 )
 
@@ -22,6 +27,15 @@ const (
 	longMessage = 32 << 20
 	// oneFrame is the size of the longest message in one frame.
 	oneFrame = 64 << 10
+
+	// threeFragments is the length of a message in three fragments.
+	threeFragments = 3 * oneFrame
+	// cancelPlaces is more than the number of times that Write asks its
+	// context for Done.
+	cancelPlaces = 24
+	decimal      = 10
+	// nextWrite is the time that the Write after a failed one gets.
+	nextWrite = time.Second
 
 	// letter fills a long message.
 	letter = "x"
@@ -178,5 +192,91 @@ func TestConnSendsShortMessageInOneFrame(t *testing.T) {
 	got := newRawStation(t, oneFrame).next(t)
 	if !got.isFinal || got.length != oneFrame {
 		t.Errorf("got %+v, want one frame of %d bytes", got, oneFrame)
+	}
+}
+
+// lateCancel is a context that ends when it is asked for Done once too often:
+// so it ends between two fragments, at each place in turn.
+type lateCancel struct {
+	context.Context //nolint:containedctx // It wraps a context.
+
+	cancel context.CancelFunc
+	asked  atomic.Int64
+	limit  int64
+}
+
+func (c *lateCancel) Done() <-chan struct{} {
+	if c.asked.Add(oneByte) > c.limit {
+		c.cancel()
+	}
+
+	return c.Context.Done()
+}
+
+// writeTwice sends a message in fragments that ends after limit questions for
+// Done, and returns the error of the Write after it.
+func writeTwice(ctx context.Context, conn *ocppws.Conn, limit int64) error {
+	inner, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	late := &lateCancel{
+		Context: inner, cancel: cancel, asked: atomic.Int64{}, limit: limit,
+	}
+
+	long := []byte(strings.Repeat(letter, threeFragments))
+	_ = conn.Write(late, long) //nolint:contextcheck // late wraps ctx.
+
+	short, stop := context.WithTimeout(ctx, nextWrite)
+	defer stop()
+
+	return conn.Write(short, []byte(letter)) //nolint:wrapcheck // As it is.
+}
+
+// drain reads messages until the connection ends.
+func drain(ctx context.Context, station *websocket.Conn) {
+	for {
+		_, _, err := station.Read(ctx)
+		if err != nil {
+			return
+		}
+	}
+}
+
+// A Write that ends between two fragments leaves a message without an end, so
+// it must close the connection. Without that, the next Write waits for ever.
+func TestConnWrite_endsBetweenFragments(t *testing.T) {
+	t.Parallel()
+
+	for limit := range int64(cancelPlaces) {
+		t.Run(strconv.FormatInt(limit, decimal), func(t *testing.T) {
+			t.Parallel()
+			checkNextWrite(t, limit)
+		})
+	}
+}
+
+func checkNextWrite(t *testing.T, limit int64) {
+	t.Helper()
+
+	next := make(chan error, oneHandshake)
+	server := httptest.NewServer(newHandler(acceptFirst,
+		func(ctx context.Context, conn *ocppws.Conn) {
+			next <- writeTwice(ctx, conn, limit)
+		},
+	))
+	t.Cleanup(server.Close)
+
+	station, _, err := dial(t, server, stationPath, dialOptions(ocpp201))
+	if err != nil {
+		t.Fatalf(formatDial, err)
+	}
+
+	station.SetReadLimit(longMessage)
+
+	go drain(t.Context(), station)
+
+	err = <-next
+	if errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("the next Write waited: %v", err)
 	}
 }

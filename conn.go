@@ -184,11 +184,21 @@ func (c *Conn) writeFragments(ctx context.Context, message []byte) error {
 	for fragment := range slices.Chunk(message, fragmentSize) {
 		_, err = writer.Write(fragment)
 		if err != nil {
-			return err //nolint:wrapcheck // Write wraps it.
+			break
 		}
 	}
 
-	return writer.Close() //nolint:wrapcheck // Write wraps it.
+	if err == nil {
+		err = writer.Close()
+	}
+
+	if err != nil {
+		// No other message may start before the last fragment of this one
+		// (RFC 6455 section 5.4), so the connection is of no more use.
+		_ = c.socket.CloseNow()
+	}
+
+	return err //nolint:wrapcheck // Write wraps it.
 }
 
 // closeError returns the close code and reason of err, or

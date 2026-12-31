@@ -13,7 +13,7 @@ with the section names of Conventional Changelog. The project follows
 - `Conn.Write` sends a message above 64 KiB in fragments. The answer to a ping
   goes between two of them (RFC 6455 sections 5.4 and 5.5.2). Before, the ping of
   a slow station waited for the whole message, and the connection ended after 5
-  seconds.
+  seconds. When `ctx` ends between two fragments, `Write` closes the connection.
 
 ### Build System
 
