@@ -8,6 +8,8 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.3.2] - 2026-12-31
+
 ### Bug Fixes
 
 - `Conn.Write` sends a message above 64 KiB in fragments. The answer to a ping
