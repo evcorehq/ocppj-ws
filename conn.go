@@ -194,8 +194,9 @@ func (c *Conn) writeFragments(ctx context.Context, message []byte) error {
 
 	if err != nil {
 		// No other message may start before the last fragment of this one
-		// (RFC 6455 section 5.4), so the connection is of no more use.
-		_ = c.socket.CloseNow()
+		// (RFC 6455 section 5.4), so the connection is of no more use. CloseNow
+		// waits for a Close that is under way, and Write must end with ctx.
+		go func() { _ = c.socket.CloseNow() }()
 	}
 
 	return err //nolint:wrapcheck // Write wraps it.
