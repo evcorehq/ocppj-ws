@@ -219,14 +219,18 @@ func TestHandlerShutdownWaitsForAccept(t *testing.T) {
 	server := httptest.NewServer(handler)
 	defer server.Close()
 
-	status := make(chan int)
+	status := make(chan int, oneHandshake)
 
 	go func() {
 		_, got, _ := dial(t, server, stationPath, dialOptions(ocpp16))
 		status <- got.status
 	}()
 
-	<-asked
+	select {
+	case <-asked:
+	case got := <-status:
+		t.Fatalf("dial ended before Accept: status %d", got)
+	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), shortWait)
 	defer cancel()
