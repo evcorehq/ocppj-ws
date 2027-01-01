@@ -19,6 +19,11 @@ with the section names of Conventional Changelog. The project follows
   refusal of `Accept` hid the 503, and `Shutdown` could return too early.
   ([#35](https://github.com/evcorehq/ocppws/pull/35))
 
+### Documentation
+
+- The testing guide names PostgreSQL 16, the oldest version that EVCore supports,
+  in place of 19.
+
 ## [v0.3.2] - 2026-12-31
 
 ### Bug Fixes
