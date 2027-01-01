@@ -8,6 +8,17 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- A connection whose `ServeFunc` returns while a ping waits for its pong closes
+  with 1000 Normal Closure (RFC 6455 section 7.1.2). Before, it ended without a
+  closing handshake.
+  ([#35](https://github.com/evcorehq/ocppws/pull/35))
+- After `Handler.Shutdown`, a new handshake gets 503 before `Accept` runs, as
+  documented, and `Shutdown` waits for an `Accept` that still runs. Before, a
+  refusal of `Accept` hid the 503, and `Shutdown` could return too early.
+  ([#35](https://github.com/evcorehq/ocppws/pull/35))
+
 ### Documentation
 
 - The testing guide names PostgreSQL 16, the oldest version that EVCore supports,

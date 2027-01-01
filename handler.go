@@ -294,6 +294,13 @@ func (h *Handler) decide(
 	request *http.Request,
 	identity string,
 ) {
+	if !h.begin() {
+		httpError(writer, http.StatusServiceUnavailable)
+
+		return
+	}
+	defer h.serving.Done()
+
 	handshake := newHandshake(request, identity)
 
 	subprotocol, err := h.Accept(request.Context(), handshake)
@@ -310,6 +317,12 @@ func (h *Handler) decide(
 		return
 	}
 
+	if h.isClosing() {
+		httpError(writer, http.StatusServiceUnavailable)
+
+		return
+	}
+
 	h.upgrade(writer, request, identity, subprotocol)
 }
 
@@ -318,13 +331,6 @@ func (h *Handler) upgrade(
 	request *http.Request,
 	identity, subprotocol string,
 ) {
-	if !h.begin() {
-		httpError(writer, http.StatusServiceUnavailable)
-
-		return
-	}
-	defer h.serving.Done()
-
 	var offer []string
 	if subprotocol != "" {
 		offer = []string{subprotocol}
@@ -386,9 +392,11 @@ func (h *Handler) serve(
 	})
 
 	cancel()
-	pinger.Wait()
 
+	// Close also ends a ping that still waits for its pong.
 	_ = socket.Close(websocket.StatusNormalClosure, "")
+
+	pinger.Wait()
 }
 
 // begin counts a request as served, or returns false once Shutdown has
@@ -404,6 +412,14 @@ func (h *Handler) begin() bool {
 	h.serving.Add(oneRequest)
 
 	return true
+}
+
+// isClosing reports whether Shutdown has started.
+func (h *Handler) isClosing() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return h.closing
 }
 
 // track adds an open connection, or returns false once Shutdown has
@@ -441,7 +457,9 @@ func (h *Handler) readLimit() int64 {
 }
 
 // ping sends a ping every interval until ctx ends. When the station does
-// not answer within interval, ping drops the connection.
+// not answer within interval, ping drops the connection. The end of ctx does
+// not break off a ping that is under way: that would end the connection without
+// a closing handshake.
 func ping(
 	ctx context.Context,
 	socket *websocket.Conn,
@@ -455,12 +473,14 @@ func ping(
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			pingCtx, cancel := context.WithTimeout(ctx, interval)
+			pingCtx, cancel := context.WithTimeout(
+				context.WithoutCancel(ctx), interval,
+			)
 			err := socket.Ping(pingCtx)
 
 			cancel()
 
-			if err != nil {
+			if err != nil && ctx.Err() == nil {
 				_ = socket.CloseNow()
 
 				return
