@@ -58,6 +58,7 @@ const (
 	formatCloseStatus = "close status = %v, want %v"
 	formatDial        = "Dial: %v"
 	formatWrite       = "Write: %v"
+	emptyArray        = "[]"
 )
 
 var errBroken = errors.New("broken store")
@@ -679,7 +680,7 @@ func TestConnWriteAfterClose(t *testing.T) {
 	serve := func(ctx context.Context, conn *ocppws.Conn) {
 		_ = conn.Close(int(websocket.StatusPolicyViolation), reasonRefused)
 
-		err := conn.Write(ctx, []byte("[]"))
+		err := conn.Write(ctx, []byte(emptyArray))
 		writeErr <- err
 
 		err = conn.Close(int(websocket.StatusNormalClosure), "")
@@ -906,6 +907,48 @@ func TestHandlerClosesWhenServeReturns(t *testing.T) {
 	}
 }
 
+// A ping that waits for its pong when Serve returns does not break the closing
+// handshake (RFC 6455 section 7.1.2).
+func TestHandlerClosesDuringPing(t *testing.T) {
+	t.Parallel()
+
+	pinged := make(chan struct{})
+	serve := func(ctx context.Context, conn *ocppws.Conn) {
+		_, _ = conn.Read(ctx)
+
+		<-pinged
+	}
+
+	handler := newHandler(acceptFirst, serve)
+	handler.PingInterval = pingInterval
+
+	server := httptest.NewServer(handler)
+	defer server.Close()
+
+	options := dialOptions(ocpp16)
+	options.OnPingReceived = func(context.Context, []byte) bool {
+		close(pinged)
+
+		return true
+	}
+
+	conn, _, err := dial(t, server, stationPath, options)
+	if err != nil {
+		t.Fatalf(formatDial, err)
+	}
+
+	// Serve no longer reads, so nobody takes the pong.
+	err = conn.Write(t.Context(), websocket.MessageText, []byte(emptyArray))
+	if err != nil {
+		t.Fatalf(formatWrite, err)
+	}
+
+	status := readClose(t, conn)
+	if status != websocket.StatusNormalClosure {
+		t.Errorf(formatCloseStatus, status, websocket.StatusNormalClosure)
+	}
+}
+
 func TestHandlerPingKeepsAnsweringStation(t *testing.T) {
 	t.Parallel()
 
@@ -924,7 +967,7 @@ func TestHandlerPingKeepsAnsweringStation(t *testing.T) {
 	// the echo for several ping intervals, and the connection stays open.
 	deadline := time.Now().Add(pingsToWait * pingInterval)
 	for time.Now().Before(deadline) {
-		err = conn.Write(t.Context(), websocket.MessageText, []byte("[]"))
+		err = conn.Write(t.Context(), websocket.MessageText, []byte(emptyArray))
 		if err != nil {
 			t.Fatalf(formatWrite, err)
 		}

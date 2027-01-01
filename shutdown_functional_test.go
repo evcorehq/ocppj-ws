@@ -173,6 +173,80 @@ func TestHandlerShutdownRefusesNewHandshakes(t *testing.T) {
 	}
 }
 
+// TestHandlerShutdownAsksNobody checks that a handshake after Shutdown does not
+// reach Accept, so its refusal cannot hide the 503.
+func TestHandlerShutdownAsksNobody(t *testing.T) {
+	t.Parallel()
+
+	handler := newHandler(
+		func(context.Context, ocppws.Handshake) (string, error) {
+			t.Error("Accept runs after Shutdown")
+
+			return "", errBroken
+		}, echo,
+	)
+
+	server := httptest.NewServer(handler)
+	defer server.Close()
+
+	err := shutdown(t, handler)
+	if err != nil {
+		t.Fatalf(formatShutdown, err)
+	}
+
+	_, got, err := dial(t, server, stationPath, dialOptions(ocpp16))
+	if err == nil || got.status != http.StatusServiceUnavailable {
+		t.Errorf(formatStatus, got.status, http.StatusServiceUnavailable)
+	}
+}
+
+// TestHandlerShutdownWaitsForAccept checks that Shutdown waits for a handshake
+// whose Accept still runs, and that the station then gets 503.
+func TestHandlerShutdownWaitsForAccept(t *testing.T) {
+	t.Parallel()
+
+	asked := make(chan struct{})
+	release := make(chan struct{})
+	handler := newHandler(
+		func(context.Context, ocppws.Handshake) (string, error) {
+			close(asked)
+			<-release
+
+			return ocpp16, nil
+		}, echo,
+	)
+
+	server := httptest.NewServer(handler)
+	defer server.Close()
+
+	status := make(chan int, oneHandshake)
+
+	go func() {
+		_, got, _ := dial(t, server, stationPath, dialOptions(ocpp16))
+		status <- got.status
+	}()
+
+	select {
+	case <-asked:
+	case got := <-status:
+		t.Fatalf("dial ended before Accept: status %d", got)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), shortWait)
+	defer cancel()
+
+	err := handler.Shutdown(ctx, int(websocket.StatusGoingAway), reasonGoingOff)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("Shutdown = %v, want DeadlineExceeded", err)
+	}
+
+	close(release)
+
+	if got := <-status; got != http.StatusServiceUnavailable {
+		t.Errorf(formatStatus, got, http.StatusServiceUnavailable)
+	}
+}
+
 // TestHandlerShutdownWaitsForServe checks that Shutdown waits for a
 // ServeFunc that has not returned yet, and gives up when its context ends.
 func TestHandlerShutdownWaitsForServe(t *testing.T) {
