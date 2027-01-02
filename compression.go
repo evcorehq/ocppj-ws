@@ -36,8 +36,8 @@ func windowBits() []string {
 // permessage-deflate when the station has a valid offer, and with no offer when
 // it has none. A server must decline an offer with an unknown parameter, with a
 // wrong value or with the same parameter twice (RFC 7692, section 7.1).
-// websocket.Accept takes some of them, and declines some valid forms. Its answer
-// to the plain offer also fits each offer that isDeflateOffer takes.
+// websocket.Accept takes some of them, and declines some valid forms. Its
+// answer to the plain offer also fits each offer that isDeflateOffer takes.
 func withCheckedOffer(request *http.Request) *http.Request {
 	offers := request.Header.Values(extensionsHeader)
 	checked := request.Clone(request.Context())
