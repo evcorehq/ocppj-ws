@@ -336,11 +336,13 @@ func (h *Handler) upgrade(
 		offer = []string{subprotocol}
 	}
 
-	socket, err := websocket.Accept(writer, request, &websocket.AcceptOptions{
+	checked := withCheckedOffer(request)
+
+	socket, err := websocket.Accept(writer, checked, &websocket.AcceptOptions{
 		Subprotocols:         offer,
 		InsecureSkipVerify:   false,
 		OriginPatterns:       nil,
-		CompressionMode:      compressionFor(request.Header),
+		CompressionMode:      websocket.CompressionNoContextTakeover,
 		CompressionThreshold: noLimit,
 		OnPingReceived:       nil,
 		OnPongReceived:       nil,
