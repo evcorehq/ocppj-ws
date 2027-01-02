@@ -2,6 +2,7 @@ package ocppws
 
 import (
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -22,6 +23,9 @@ const (
 	separatorLength    = 1
 	quote              = '"'
 )
+
+// escapes finds each character with a backslash before it.
+var escapes = regexp.MustCompile(`\\(.)`)
 
 // windowBits returns the values of client_max_window_bits (RFC 7692, section
 // 7.1.2.2): a number from 8 to 15, without a leading zero.
@@ -71,9 +75,9 @@ func areParameters(parameters []string) bool {
 	seen := make(map[string]bool, len(parameters))
 
 	for _, parameter := range parameters {
-		name, value, hasValue := strings.Cut(
-			strings.TrimSpace(parameter), "=",
-		)
+		name, value, hasValue := strings.Cut(parameter, "=")
+		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
+
 		if seen[name] || !isParameter(name, value, hasValue) {
 			return false
 		}
@@ -97,12 +101,14 @@ func isParameter(name, value string, hasValue bool) bool {
 }
 
 // unquote returns the text in a quoted string, or value when it has no quotes.
+// In a quoted string, a backslash stands before the character that it means
+// (RFC 9110, section 5.6.4).
 func unquote(value string) string {
 	text, opened := strings.CutPrefix(value, string(quote))
 	text, closed := strings.CutSuffix(text, string(quote))
 
 	if opened && closed {
-		return text
+		return escapes.ReplaceAllString(text, "$1")
 	}
 
 	return value
