@@ -10,6 +10,12 @@ with the section names of Conventional Changelog. The project follows
 
 ### Bug Fixes
 
+- `Handler` declines an offer of compression that a server must not take: with a
+  parameter twice, a window that is not 8 to 15, or `server_max_window_bits`
+  (RFC 7692, sections 7.1 and 7.1.2.1). The station then sends its messages
+  without compression, or uses its next offer.
+  ([#37](https://github.com/evcorehq/ocppws/issues/37),
+  [#38](https://github.com/evcorehq/ocppws/pull/38))
 - A connection whose `ServeFunc` returns while a ping waits for its pong closes
   with 1000 Normal Closure (RFC 6455 section 7.1.2). Before, it ended without a
   closing handshake.

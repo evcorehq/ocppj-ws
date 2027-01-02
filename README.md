@@ -95,7 +95,7 @@ The handler sets these transport values:
 
 | Value | Default | Source |
 | --- | --- | --- |
-| Compression | permessage-deflate without context takeover, when the station offers it | RFC 7692; OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section 3.3, OCPP-J 2.1 section 3.4 (the CSMS SHALL support it) |
+| Compression | permessage-deflate without context takeover, when the station offers it. An offer with `server_max_window_bits`, or one that RFC 7692 section 7.1 forbids, is declined | RFC 7692; OCPP-J 1.6 section 5.1, OCPP-J 2.0.1 section 3.3, OCPP-J 2.1 section 3.4 (the CSMS SHALL support it) |
 | `ReadLimit` | 1 MiB; a larger message closes with 1009, and `Read` returns `ErrMessageTooBig` | RFC 6455 section 7.4.1. No OCPP-J section sets a limit |
 | `PingInterval` | 0: the CSMS sends no ping and answers the station's ping | OCPP-J 1.6, 2.0.1 and 2.1 section 5.3; configuration key `WebSocketPingInterval` |
 | No agreed subprotocol | Handshake without `Sec-WebSocket-Protocol`, then close with 1002 | OCPP-J 1.6 and 2.0.1 section 3.2; OCPP-J 2.1 section 3.3 |

@@ -340,7 +340,7 @@ func (h *Handler) upgrade(
 		Subprotocols:         offer,
 		InsecureSkipVerify:   false,
 		OriginPatterns:       nil,
-		CompressionMode:      websocket.CompressionNoContextTakeover,
+		CompressionMode:      compressionFor(request.Header),
 		CompressionThreshold: noLimit,
 		OnPingReceived:       nil,
 		OnPongReceived:       nil,

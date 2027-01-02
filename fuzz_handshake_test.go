@@ -89,3 +89,30 @@ func uncleanName(names []string) (string, bool) {
 
 	return "", false
 }
+
+// FuzzCompressionOffers checks the parser of the Sec-WebSocket-Extensions
+// header that the station sends. Joining the parts of a value gives the value,
+// and an offer with the same parameter twice is never taken (RFC 7692, section
+// 7.1).
+func FuzzCompressionOffers(f *testing.F) {
+	const next = "; "
+
+	for _, seed := range []string{
+		deflateName, "", ",;", deflateName + next + clientWindowBits + "=8",
+		deflateName + next + clientWindowBits + `="1\"0", x-foo; a="b,c`,
+	} {
+		f.Add(seed)
+	}
+
+	f.Fuzz(func(t *testing.T, value string) {
+		parts := splitOutsideQuotes(value, offerSeparator)
+		if got := strings.Join(parts, headerValueSeparator); got != value {
+			t.Errorf("parts of %q join to %q", value, got)
+		}
+
+		twice := value + next + clientNoTakeover + next + clientNoTakeover
+		if !strings.ContainsRune(value, quote) && isDeflateOffer(twice) {
+			t.Errorf("the offer %q is taken", twice)
+		}
+	})
+}
