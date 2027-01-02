@@ -61,6 +61,9 @@ func compressionOffers() map[string]offered {
 		"quoted window": {
 			[]string{deflate + bits + `="10"`}, deflated,
 		},
+		"space before the sign": {
+			[]string{deflate + bits + " =10"}, deflated,
+		},
 		"both without takeover":   {[]string{deflated}, deflated},
 		"another extension first": {[]string{"x-foo, " + deflate}, deflated},
 		"another line":            {[]string{"x-foo", deflate}, deflated},

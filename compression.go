@@ -5,14 +5,13 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/coder/websocket"
 )
 
 // The compression extension and the parameters that the Handler takes
 // (RFC 7692, section 7.1).
 const (
-	deflateName = "permessage-deflate"
+	extensionsHeader = "Sec-WebSocket-Extensions"
+	deflateName      = "permessage-deflate"
 
 	clientNoTakeover = "client_no_context_takeover"
 	serverNoTakeover = "server_no_context_takeover"
@@ -33,21 +32,30 @@ func windowBits() []string {
 	return []string{"8", "9", "10", "11", "12", "13", "14", "15"}
 }
 
-// compressionFor returns the compression for a station with the header. A
-// server must decline an offer with an unknown parameter, a wrong value or the
-// same parameter twice (RFC 7692, section 7.1), and websocket.Accept takes some
-// of them. It answers each valid offer in the same way, so one of them is
-// enough.
-func compressionFor(header http.Header) websocket.CompressionMode {
-	for _, value := range header.Values("Sec-WebSocket-Extensions") {
-		if slices.ContainsFunc(
-			splitOutsideQuotes(value, offerSeparator), isDeflateOffer,
-		) {
-			return websocket.CompressionNoContextTakeover
-		}
+// withCheckedOffer returns a copy of the handshake with one plain offer of
+// permessage-deflate when the station has a valid offer, and with no offer when
+// it has none. A server must decline an offer with an unknown parameter, with a
+// wrong value or with the same parameter twice (RFC 7692, section 7.1).
+// websocket.Accept takes some of them, and declines some valid forms. Its
+// answer to the plain offer also fits each offer that isDeflateOffer takes.
+func withCheckedOffer(request *http.Request) *http.Request {
+	offers := request.Header.Values(extensionsHeader)
+	checked := request.Clone(request.Context())
+	checked.Header.Del(extensionsHeader)
+
+	if slices.ContainsFunc(offers, hasDeflateOffer) {
+		checked.Header.Set(extensionsHeader, deflateName)
 	}
 
-	return websocket.CompressionDisabled
+	return checked
+}
+
+// hasDeflateOffer reports whether the Handler can take an offer in the value of
+// a Sec-WebSocket-Extensions header.
+func hasDeflateOffer(value string) bool {
+	return slices.ContainsFunc(
+		splitOutsideQuotes(value, offerSeparator), isDeflateOffer,
+	)
 }
 
 // isDeflateOffer reports whether the offer is one of permessage-deflate that
